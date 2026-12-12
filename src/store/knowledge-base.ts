@@ -74,15 +74,15 @@ export const useKnowledgeBaseStore = create<KnowledgeBaseStore>((set, get) => ({
 
       // Проверяем, какие достижения нужно разблокировать
       const updatedBadges = [...state.userProfile.badges];
-      
+
       Object.entries(BADGE_SKILLS_MAP).forEach(([badgeId, requiredSkills]) => {
         const badge = updatedBadges.find((b) => b.id === badgeId);
         if (badge && !badge.unlocked && requiredSkills.length > 0) {
           // Проверяем, освоены ли все требуемые навыки
           const allSkillsCompleted = requiredSkills.every((skill) =>
-            updatedCompletedSkills.includes(skill)
+            updatedCompletedSkills.includes(skill),
           );
-          
+
           if (allSkillsCompleted) {
             // Разблокируем бейдж
             const idx = updatedBadges.findIndex((b) => b.id === badgeId);
@@ -108,10 +108,10 @@ export const useKnowledgeBaseStore = create<KnowledgeBaseStore>((set, get) => ({
   toggleDisciplineCompletion: (skillIds: string[]) =>
     set((state) => {
       const completionDate = { ...state.userProfile.completionDate };
-      
+
       // Проверяем, все ли навыки дисциплины уже завершены
       const allCompleted = skillIds.every((skillId) =>
-        state.userProfile.completedSkills.includes(skillId)
+        state.userProfile.completedSkills.includes(skillId),
       );
 
       let updatedCompletedSkills = [...state.userProfile.completedSkills];
@@ -119,7 +119,7 @@ export const useKnowledgeBaseStore = create<KnowledgeBaseStore>((set, get) => ({
       if (allCompleted) {
         // Если все завершены - удаляем все
         updatedCompletedSkills = updatedCompletedSkills.filter(
-          (id) => !skillIds.includes(id)
+          (id) => !skillIds.includes(id),
         );
         skillIds.forEach((skillId) => {
           delete completionDate[skillId];
@@ -136,15 +136,15 @@ export const useKnowledgeBaseStore = create<KnowledgeBaseStore>((set, get) => ({
 
       // Проверяем, какие достижения нужно разблокировать
       const updatedBadges = [...state.userProfile.badges];
-      
+
       Object.entries(BADGE_SKILLS_MAP).forEach(([badgeId, requiredSkills]) => {
         const badge = updatedBadges.find((b) => b.id === badgeId);
         if (badge && !badge.unlocked && requiredSkills.length > 0) {
           // Проверяем, освоены ли все требуемые навыки
           const allSkillsCompleted = requiredSkills.every((skill) =>
-            updatedCompletedSkills.includes(skill)
+            updatedCompletedSkills.includes(skill),
           );
-          
+
           if (allSkillsCompleted) {
             // Разблокируем бейдж
             const idx = updatedBadges.findIndex((b) => b.id === badgeId);

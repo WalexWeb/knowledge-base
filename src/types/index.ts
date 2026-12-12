@@ -21,6 +21,8 @@ export interface Discipline {
   id: string;
   name: string;
   semester: number;
+  directionName?: string;
+  specializationName?: string;
   description?: string;
   skills: Skill[];
   prerequisites?: string[]; // ID других дисциплин (пока не используется)

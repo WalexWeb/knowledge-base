@@ -56,19 +56,66 @@ function competenceTypeFromCode(code: number): CompetencyType {
   }
 }
 
-function nonEmpty(text: string, fallback: string): string {
-  const t = text?.trim();
-  return t && t.length > 0 ? t : fallback;
+const PLACEHOLDER_VALUES = new Set(["", "-", "_", "—"]);
+
+function meaningfulText(text: string | undefined): string | undefined {
+  const value = text?.trim();
+  return value && !PLACEHOLDER_VALUES.has(value) ? value : undefined;
 }
 
-function competencyToSkills(c: TreeCompetency): Skill[] {
+function normalizeCompetencyText(text: string): string {
+  return text
+    .normalize("NFKC")
+    .toLocaleLowerCase("ru-RU")
+    .replace(/ё/g, "е")
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+}
+
+export function competencyToSkills(c: TreeCompetency): Skill[] {
   const type = competenceTypeFromCode(c.competenceType);
-  const base = c.id;
-  return [
-    { id: `${base}::know`, name: nonEmpty(c.knowledge, c.description), type, level: "знать" as SkillLevel },
-    { id: `${base}::able`, name: nonEmpty(c.skills, c.description), type, level: "уметь" as SkillLevel },
-    { id: `${base}::own`, name: nonEmpty(c.ownership, c.description), type, level: "владеть" as SkillLevel },
+  const description = meaningfulText(c.description);
+  const levelDetails = [
+    meaningfulText(c.knowledge),
+    meaningfulText(c.skills),
+    meaningfulText(c.ownership),
   ];
+  const identity = description
+    ? normalizeCompetencyText(description)
+    : levelDetails
+        .filter((text): text is string => Boolean(text))
+        .map(normalizeCompetencyText)
+        .join(" ");
+  if (!identity) return [];
+
+  const base = `competency:${type}:${identity}`;
+  const levels: Array<{
+    suffix: string;
+    name: string | undefined;
+    level: SkillLevel;
+  }> = [
+    {
+      suffix: "know",
+      name: levelDetails[0] ?? (levelDetails.every((text) => !text) ? description : undefined),
+      level: "знать",
+    },
+    { suffix: "able", name: levelDetails[1], level: "уметь" },
+    { suffix: "own", name: levelDetails[2], level: "владеть" },
+  ];
+
+  return levels.flatMap(({ suffix, name, level }) =>
+    name
+      ? [
+          {
+            id: `${base}::${suffix}`,
+            name,
+            type,
+            level,
+            ...(description ? { description } : {}),
+          },
+        ]
+      : [],
+  );
 }
 
 export function flattenDisciplines(directions: TreeDirection[]): Discipline[] {
@@ -85,6 +132,8 @@ export function flattenDisciplines(directions: TreeDirection[]): Discipline[] {
             id: d.id,
             name: d.name,
             semester: semester.number,
+            directionName: direction.name,
+            specializationName: spec.name,
             description: d.description || `${direction.name} · ${spec.name}`,
             skills,
           });

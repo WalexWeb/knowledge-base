@@ -2,21 +2,36 @@
 
 import { useMemo } from "react";
 import { motion } from "framer-motion";
-import { Discipline, Skill, SkillLevel } from "../types";
-import { SkillCloud } from "./skill-cloud";
 import {
-  BarChart,
+  ArrowUpRight,
+  BarChart3,
+  BookOpen,
+  Clock,
+  Network,
+  Sparkles,
+  Target,
+  X,
+} from "lucide-react";
+import {
   Bar,
+  BarChart,
+  CartesianGrid,
+  Legend,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  ResponsiveContainer,
-  LineChart,
-  Line,
-  Legend,
 } from "recharts";
-import { X, TrendingUp, Zap, Target, Clock, BookOpen } from "lucide-react";
+import type { CompetencyType, Discipline, Skill, SkillLevel } from "../types";
+import {
+  breakdownByDiscipline,
+  collectAllSkills,
+  competencyBaseId,
+  countUniqueCompetencies,
+  pairwiseOverlaps,
+  skillsInAllDisciplines,
+} from "../utils/comparison-stats";
+import { SkillCloud } from "./skill-cloud";
 
 interface ComparisonPanelProps {
   selectedDisciplines: Discipline[];
@@ -24,22 +39,66 @@ interface ComparisonPanelProps {
   onSkillClick?: (skillId: string) => void;
 }
 
-interface CompetencyStats {
-  type: string;
-  count: number;
-}
+const COMPETENCY_COLORS: Record<CompetencyType, string> = {
+  УК: "#6a9bff",
+  ПК: "#a78bfa",
+  ОПК: "#3cc4cf",
+};
 
-interface SkillLevelStats {
-  level: SkillLevel;
-  count: number;
-}
+const LEVEL_COLORS: Record<SkillLevel, string> = {
+  знать: "#6a9bff",
+  уметь: "#e2b54a",
+  владеть: "#3cc4cf",
+};
 
-interface DisciplineComparison {
-  name: string;
-  skills: number;
-  hours: number;
-  competencies: number;
-  level: string;
+const LEVEL_LABELS: Record<SkillLevel, string> = {
+  знать: "Знать",
+  уметь: "Уметь",
+  владеть: "Владеть",
+};
+
+const DISCIPLINE_ACCENTS = ["#6a9bff", "#a78bfa", "#3cc4cf", "#e2b54a"];
+
+const TOOLTIP_STYLE = {
+  backgroundColor: "#0c1830",
+  border: "1px solid #2b4572",
+  borderRadius: "12px",
+  color: "#eaf0fa",
+  boxShadow: "0 12px 32px rgba(0,0,0,.28)",
+};
+
+const TOOLTIP_CONTENT_STYLE = {
+  ...TOOLTIP_STYLE,
+  maxWidth: "min(280px, calc(100vw - 32px))",
+  fontSize: 11,
+  lineHeight: 1.35,
+  whiteSpace: "normal" as const,
+  overflowWrap: "anywhere" as const,
+};
+
+const TOOLTIP_ITEM_STYLE = {
+  color: "#a9b8d0",
+  fontSize: 11,
+  lineHeight: 1.35,
+  whiteSpace: "normal" as const,
+  overflowWrap: "anywhere" as const,
+};
+
+const TOOLTIP_LABEL_STYLE = {
+  color: "#eaf0fa",
+  fontWeight: 600,
+  fontSize: 11,
+  lineHeight: 1.35,
+  whiteSpace: "normal" as const,
+  overflowWrap: "anywhere" as const,
+};
+
+const TOOLTIP_WRAPPER_STYLE = { zIndex: 50 };
+
+const AXIS_TICK_STYLE = { fill: "#7f92b0", fontSize: 12 };
+
+function shortName(name: string, maxLength = 24) {
+  return name.length > maxLength ? `${name.slice(0, maxLength - 1)}…` : name;
 }
 
 export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
@@ -47,480 +106,743 @@ export const ComparisonPanel: React.FC<ComparisonPanelProps> = ({
   onClear,
   onSkillClick,
 }) => {
-  const totalSkills = useMemo(() => {
-    const skillMap = new Map<string, Skill>();
-    selectedDisciplines.forEach((discipline) => {
-      discipline.skills.forEach((skill) => {
-        if (!skillMap.has(skill.id)) {
-          skillMap.set(skill.id, skill);
-        }
-      });
-    });
-    return Array.from(skillMap.values());
-  }, [selectedDisciplines]);
+  const allSkills = useMemo(
+    () => collectAllSkills(selectedDisciplines),
+    [selectedDisciplines],
+  );
+  const uniqueCompetencyCount = useMemo(
+    () => countUniqueCompetencies(allSkills),
+    [allSkills],
+  );
+  const sharedSkills = useMemo(
+    () => skillsInAllDisciplines(selectedDisciplines),
+    [selectedDisciplines],
+  );
+  const disciplineBreakdown = useMemo(
+    () => breakdownByDiscipline(selectedDisciplines),
+    [selectedDisciplines],
+  );
 
-  const skillLevelStats = useMemo(() => {
-    const stats: Record<SkillLevel, number> = {
-      знать: 0,
-      уметь: 0,
-      владеть: 0,
-    };
-    totalSkills.forEach((skill) => {
-      stats[skill.level]++;
-    });
-    return Object.entries(stats)
-      .map(([level, count]) => ({ level: level as SkillLevel, count }))
-      .filter((s) => s.count > 0)
-      .sort((a, b) => {
-        const order = { знать: 0, уметь: 1, владеть: 2 };
-        return order[a.level] - order[b.level];
-      });
-  }, [totalSkills]);
+  const competencyChartData = useMemo(
+    () =>
+      selectedDisciplines.map((discipline) => {
+        const competencyById = new Map<string, Skill>();
+        discipline.skills.forEach((skill) => {
+          const id = competencyBaseId(skill.id);
+          if (!competencyById.has(id)) competencyById.set(id, skill);
+        });
 
-  const competencyStats = useMemo(() => {
-    const stats: Record<string, number> = { УК: 0, ПК: 0, ОПК: 0 };
-    totalSkills.forEach((skill) => {
-      stats[skill.type]++;
-    });
-    return Object.entries(stats)
-      .map(([type, count]) => ({ type, count }))
-      .filter((s) => s.count > 0);
-  }, [totalSkills]);
+        const counts: Record<CompetencyType, number> = {
+          УК: 0,
+          ПК: 0,
+          ОПК: 0,
+        };
+        competencyById.forEach((skill) => {
+          counts[skill.type]++;
+        });
 
-  const totalHours = useMemo(() => {
-    return selectedDisciplines.reduce((sum, d) => sum + (d.hours || 0), 0);
-  }, [selectedDisciplines]);
+        return {
+          name: discipline.name,
+          shortName: shortName(discipline.name),
+          ...counts,
+        };
+      }),
+    [selectedDisciplines],
+  );
 
-  const avgHours = useMemo(() => {
-    return selectedDisciplines.length > 0
-      ? (totalHours / selectedDisciplines.length).toFixed(1)
-      : 0;
-  }, [totalHours, selectedDisciplines.length]);
-
-  const disciplineComparison = useMemo(() => {
-    return selectedDisciplines.map((discipline, idx) => {
-      const levelMap: Record<SkillLevel, number> = {
-        знать: 1,
-        уметь: 2,
-        владеть: 3,
-      };
-      const avgLevel = (
-        discipline.skills.reduce((sum, s) => sum + levelMap[s.level], 0) /
-        (discipline.skills.length || 1)
-      ).toFixed(1);
-
-      return {
+  const levelChartData = useMemo(
+    () =>
+      disciplineBreakdown.map(({ discipline, levels }) => ({
         name: discipline.name,
-        skills: discipline.skills.length,
-        hours: discipline.hours || 0,
-        competencies: new Set(discipline.skills.map((s) => s.type)).size,
-        level: avgLevel,
-      };
+        shortName: shortName(discipline.name),
+        ...levels,
+      })),
+    [disciplineBreakdown],
+  );
+
+  const overlapData = useMemo(() => {
+    const disciplinesById = new Map(
+      selectedDisciplines.map((discipline) => [discipline.id, discipline]),
+    );
+
+    return pairwiseOverlaps(selectedDisciplines).flatMap((pair) => {
+      if (pair.sharedCompetencies === 0) return [];
+      const first = disciplinesById.get(pair.a);
+      const second = disciplinesById.get(pair.b);
+      if (!first || !second) return [];
+
+      const firstCompetencies = new Set(
+        first.skills.map((skill) => competencyBaseId(skill.id)),
+      );
+      const secondCompetencies = new Set(
+        second.skills.map((skill) => competencyBaseId(skill.id)),
+      );
+      const unionSize = new Set([...firstCompetencies, ...secondCompetencies])
+        .size;
+
+      return [
+        {
+          ...pair,
+          unionSize,
+          overlapPercent: unionSize
+            ? Math.round((pair.sharedCompetencies / unionSize) * 100)
+            : 0,
+        },
+      ];
     });
   }, [selectedDisciplines]);
 
-  const radarData = useMemo(() => {
-    const levelOrder = ["знать", "уметь", "владеть"];
-    return levelOrder.map((level) => ({
-      level,
-      count: skillLevelStats.find((s) => s.level === level)?.count || 0,
-    }));
-  }, [skillLevelStats]);
+  const hasHours = selectedDisciplines.some(
+    (discipline) => typeof discipline.hours === "number",
+  );
+  const totalHours = selectedDisciplines.reduce(
+    (sum, discipline) => sum + (discipline.hours ?? 0),
+    0,
+  );
+  const chartHeight = Math.min(
+    380,
+    Math.max(240, selectedDisciplines.length * 52),
+  );
 
-  const skillsByDiscipline = useMemo(() => {
-    if (selectedDisciplines.length === 0) return [];
-
-    // Вычисляем эффективность для каждой дисциплины
-    const effectivenessValues = selectedDisciplines.map((d) => {
-      const hours = d.hours || 1;
-      return d.skills.length / hours;
-    });
-
-    // Находим максимальное значение
-    const maxEffectiveness = Math.max(...effectivenessValues);
-
-    // Преобразуем в проценты относительно максимума
-    return selectedDisciplines.map((d, idx) => {
-      const percentage =
-        maxEffectiveness > 0
-          ? (effectivenessValues[idx] / maxEffectiveness) * 100
-          : 0;
-      return {
-        name: d.name.substring(0, 10),
-        эффективность: Math.round(percentage),
-      };
-    });
-  }, [selectedDisciplines]);
-
-  const skillOverlap = useMemo(() => {
-    if (selectedDisciplines.length < 2) return 0;
-    // Подсчитываем навыки, общие для ВСЕх выбранных дисциплин
-    const skillSets = selectedDisciplines.map(
-      (d) => new Set(d.skills.map((s) => s.id)),
-    );
-    const intersection = skillSets.reduce((acc, set, idx) => {
-      if (idx === 0) return set;
-      return new Set([...acc].filter((x) => set.has(x)));
-    });
-    return intersection.size;
-  }, [selectedDisciplines]);
-
-  // Расчет коэффициента корреляции между количеством навыков и часами
-  const correlationStats = useMemo(() => {
-    if (selectedDisciplines.length < 2)
-      return { correlation: 0, strength: "нет данных" };
-
-    const skills = selectedDisciplines.map((d) => d.skills.length);
-    const hours = selectedDisciplines.map((d) => d.hours || 0);
-
-    // Средние значения
-    const meanSkills = skills.reduce((a, b) => a + b, 0) / skills.length;
-    const meanHours = hours.reduce((a, b) => a + b, 0) / hours.length;
-
-    // Расчет коэффициента Пирсона
-    const numerator = skills.reduce(
-      (sum, s, i) => sum + (s - meanSkills) * (hours[i] - meanHours),
-      0,
-    );
-    const sumSqSkills = skills.reduce(
-      (sum, s) => sum + Math.pow(s - meanSkills, 2),
-      0,
-    );
-    const sumSqHours = hours.reduce(
-      (sum, h) => sum + Math.pow(h - meanHours, 2),
-      0,
-    );
-
-    const correlation =
-      Math.sqrt(sumSqSkills) * Math.sqrt(sumSqHours) > 0
-        ? numerator / (Math.sqrt(sumSqSkills) * Math.sqrt(sumSqHours))
-        : 0;
-
-    // Определение силы корреляции
-    const absCorr = Math.abs(correlation);
-    let strength = "нет корреляции";
-    if (absCorr > 0.8) strength = "сильная";
-    else if (absCorr > 0.6) strength = "средняя";
-    else if (absCorr > 0.4) strength = "слабая";
-    else if (absCorr > 0.2) strength = "очень слабая";
-
-    return {
-      correlation: correlation.toFixed(3),
-      strength,
-    };
-  }, [selectedDisciplines]);
+  const metrics = [
+    {
+      label: "Дисциплины",
+      value: selectedDisciplines.length,
+      note: "в сравнении",
+      icon: BookOpen,
+      accent: "#6a9bff",
+    },
+    {
+      label: "Компетенции",
+      value: uniqueCompetencyCount,
+      note: "без повторов",
+      icon: Network,
+      accent: "#a78bfa",
+    },
+    {
+      label: "Навыки",
+      value: allSkills.length,
+      note: "в выбранном наборе",
+      icon: Target,
+      accent: "#3cc4cf",
+    },
+  ];
 
   return (
     <motion.div
-      initial={{ opacity: 0, x: 20 }}
-      animate={{ opacity: 1, x: 0 }}
-      exit={{ opacity: 0, x: 20 }}
-      className="rounded-2xl border border-(--color-border) shadow-lg overflow-hidden"
+      initial={{ opacity: 0, y: 16 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.4, ease: "easeOut" }}
+      className="overflow-hidden rounded-4xl border border-[#1c2f50] bg-[#0c1830] shadow-[0_24px_70px_rgba(0,0,0,.2)]"
     >
-      {/* Заголовок с градиентом */}
-      <div className="bg-linear-to-r from-(--color-primary) to-(--color-primary-600) px-8 py-6">
-        <motion.div className="flex items-center justify-between">
-          <div className="flex items-center gap-3">
-            <div className="p-3 bg-white/20 backdrop-blur-md rounded-lg">
-              <Zap className="w-5 h-5 text-white" />
+      <header className="relative overflow-hidden border-b border-[#1c2f50] bg-[linear-gradient(145deg,rgba(19,37,74,.95),rgba(12,24,48,.94))] px-5 py-6 sm:px-8 sm:py-7">
+        <div
+          aria-hidden
+          className="pointer-events-none absolute -right-20 -top-32 h-72 w-72 rounded-full bg-[#6a9bff]/10 blur-[80px]"
+        />
+        <div className="relative flex flex-wrap items-start justify-between gap-5">
+          <div className="flex min-w-0 items-start gap-4">
+            <div className="mt-1 grid h-12 w-12 shrink-0 place-items-center rounded-2xl border border-[#e2b54a]/35 bg-[#e2b54a]/10 text-[#e2b54a]">
+              <BarChart3 size={23} />
             </div>
-            <div>
-              <h2 className="text-2xl font-bold text-white">
-                Анализ сравнения
+            <div className="min-w-0">
+              <p className="text-xs font-semibold uppercase tracking-[0.18em] text-[#e2b54a]">
+                Аналитика учебного плана
+              </p>
+              <h2 className="mt-1 text-2xl font-bold tracking-tight text-[#eaf0fa] sm:text-3xl">
+                Сравнение дисциплин
               </h2>
-              <p className="text-white/80 text-sm mt-1">
-                {selectedDisciplines.length} дисциплин • {totalSkills.length}{" "}
-                навыков
+              <p className="mt-2 max-w-2xl text-sm leading-relaxed text-[#a9b8d0]">
+                Структура компетенций, уровни освоения и пересечения между
+                выбранными курсами.
               </p>
             </div>
           </div>
-          <motion.button
-            whileHover={{ scale: 1.1 }}
-            whileTap={{ scale: 0.95 }}
-            onClick={onClear}
-            className="p-2 hover:bg-white/20 rounded-lg transition-colors"
-          >
-            <X size={20} className="text-white" />
-          </motion.button>
-        </motion.div>
-      </div>
 
-      {/* Основной контент */}
-      <div className="p-8 bg-(--color-surface)">
-        {/* Сетка ключевых метрик */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-8"
-        >
-          {[
-            {
-              icon: BookOpen,
-              label: "Количество дисциплин",
-              value: selectedDisciplines.length,
-              color: "from-blue-500 to-blue-600",
-            },
-            {
-              icon: Target,
-              label: "Количество навыков",
-              value: totalSkills.length,
-              color: "from-purple-500 to-purple-600",
-            },
-            {
-              icon: Clock,
-              label: "Общее количество часов",
-              value: totalHours,
-              color: "from-amber-500 to-amber-600",
-            },
-            {
-              icon: TrendingUp,
-              label: "Пересекающиеся навыки",
-              value: `${skillOverlap}`,
-              color: "from-green-500 to-green-600",
-            },
-          ].map((metric, idx) => (
-            <motion.div
-              key={idx}
-              initial={{ opacity: 0, scale: 0.9 }}
-              animate={{ opacity: 1, scale: 1 }}
-              transition={{ delay: idx * 0.1 }}
-              className={`bg-linear-to-br ${metric.color} p-6 rounded-xl shadow-md text-white`}
+          {onClear && (
+            <motion.button
+              whileHover={{ y: -1 }}
+              whileTap={{ scale: 0.97 }}
+              onClick={onClear}
+              aria-label="Очистить выбранные дисциплины"
+              className="flex shrink-0 items-center gap-2 rounded-xl border border-[#2b4572] bg-[#0c1830]/70 px-3 py-2 text-sm font-medium text-[#a9b8d0] transition-colors hover:border-[#f0716a]/50 hover:bg-[#f0716a]/10 hover:text-[#ffc0b8]"
             >
-              <div className="flex items-center justify-between mb-2">
-                <metric.icon className="w-5 h-5 opacity-80" />
-              </div>
-              <p className="text-sm font-medium opacity-90">{metric.label}</p>
-              <p className="text-3xl font-bold mt-2">{metric.value}</p>
-            </motion.div>
-          ))}
-        </motion.div>
-
-        {/* Раздел диаграмм */}
-        <div className="grid lg:grid-cols-2 gap-6 mb-8">
-          {/* Распределение уровней */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-            className="card"
-          >
-            <h3 className="text-lg font-semibold text-(--color-foreground) mb-4 flex items-center gap-2">
-              <div className="w-1 h-5 bg-(--color-primary) rounded" />
-              Уровни овладения
-            </h3>
-            <div className="space-y-3">
-              {skillLevelStats.map((stat) => {
-                const percentage = (stat.count / totalSkills.length) * 100;
-                const colors: Record<SkillLevel, string> = {
-                  знать: "bg-blue-500",
-                  уметь: "bg-amber-500",
-                  владеть: "bg-green-500",
-                };
-                const labels: Record<SkillLevel, string> = {
-                  знать: "Знать",
-                  уметь: "Уметь",
-                  владеть: "Владеть",
-                };
-                return (
-                  <motion.div
-                    key={stat.level}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                  >
-                    <div className="flex justify-between items-center mb-1">
-                      <span className="text-sm font-medium text-(--color-foreground-secondary)">
-                        {labels[stat.level]}
-                      </span>
-                      <span className="text-sm font-bold text-(--color-primary)">
-                        {stat.count}
-                      </span>
-                    </div>
-                    <div className="w-full h-2 bg-(--color-surface-secondary) rounded-full overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${percentage}%` }}
-                        transition={{ duration: 0.8, delay: 0.3 }}
-                        className={`h-full ${colors[stat.level]} rounded-full`}
-                      />
-                    </div>
-                  </motion.div>
-                );
-              })}
-            </div>
-          </motion.div>
-
-          {/* Распределение компетенций */}
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-            className="card"
-          >
-            <h3 className="text-lg font-semibold text-(--color-foreground) mb-4 flex items-center gap-2">
-              <div className="w-1 h-5 bg-(--color-accent) rounded" />
-              Типы компетенций
-            </h3>
-            <ResponsiveContainer width="100%" height={200}>
-              <BarChart data={competencyStats}>
-                <CartesianGrid
-                  strokeDasharray="3 3"
-                  stroke="var(--color-border)"
-                  opacity={0.5}
-                />
-                <XAxis
-                  dataKey="type"
-                  stroke="var(--color-foreground-tertiary)"
-                />
-                <YAxis stroke="var(--color-foreground-tertiary)" />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--color-surface)",
-                    border: `1px solid var(--color-border)`,
-                    borderRadius: "8px",
-                  }}
-                  labelStyle={{ color: "var(--color-foreground)" }}
-                />
-                <Bar
-                  dataKey="count"
-                  fill="var(--color-primary)"
-                  radius={[8, 8, 0, 0]}
-                />
-              </BarChart>
-            </ResponsiveContainer>
-          </motion.div>
+              <X size={16} />
+              <span className="hidden sm:inline">Очистить выбор</span>
+            </motion.button>
+          )}
         </div>
 
-        {/* Диаграмма сравнения навыков */}
-        {selectedDisciplines.length > 1 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
+        <div className="relative mt-5 flex flex-wrap items-center gap-2">
+          <span className="mr-1 text-xs font-medium text-[#7f92b0]">
+            В сравнении:
+          </span>
+          {selectedDisciplines.map((discipline, index) => (
+            <motion.span
+              key={discipline.id}
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: index * 0.04, duration: 0.25 }}
+              title={discipline.name}
+              className="max-w-full truncate rounded-full border border-[#2b4572] bg-[#0c1830]/70 px-3 py-1 text-xs text-[#c8d4e7] sm:max-w-64"
+            >
+              {discipline.name}
+            </motion.span>
+          ))}
+          {hasHours && (
+            <span className="ml-auto inline-flex items-center gap-1.5 rounded-full border border-[#e2b54a]/25 bg-[#e2b54a]/10 px-3 py-1 text-xs font-medium text-[#f5dc9a]">
+              <Clock size={13} />
+              {totalHours} ч. по плану
+            </span>
+          )}
+        </div>
+      </header>
+
+      <div className="space-y-6 p-4 sm:p-7">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+          {metrics.map((metric, index) => (
+            <motion.article
+              key={metric.label}
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{
+                delay: 0.05 + index * 0.06,
+                duration: 0.35,
+                ease: "easeOut",
+              }}
+              className="relative overflow-hidden rounded-2xl border border-[#1c2f50] bg-[#0f1d36] p-4 sm:p-5"
+            >
+              <div
+                aria-hidden
+                className="absolute -right-5 -top-8 h-24 w-24 rounded-full opacity-[0.08] blur-2xl"
+                style={{ backgroundColor: metric.accent }}
+              />
+              <div className="relative flex items-center justify-between gap-3">
+                <p className="text-sm font-medium text-[#a9b8d0]">
+                  {metric.label}
+                </p>
+                <metric.icon
+                  size={18}
+                  style={{ color: metric.accent }}
+                  aria-hidden
+                />
+              </div>
+              <motion.p
+                key={metric.value}
+                initial={{ opacity: 0, y: 8 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ duration: 0.3, ease: "easeOut" }}
+                className="relative mt-3 text-3xl font-bold tracking-tight"
+                style={{ color: metric.accent }}
+              >
+                {metric.value}
+              </motion.p>
+              <p className="relative mt-1 text-xs text-[#7f92b0]">
+                {metric.note}
+              </p>
+            </motion.article>
+          ))}
+        </div>
+
+        <div className="grid gap-5 xl:grid-cols-2">
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-            className="card mb-8"
+            transition={{ delay: 0.18, duration: 0.4, ease: "easeOut" }}
+            className="relative z-0 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-5 sm:p-6 hover:z-50"
           >
-            <div className="mb-6">
-              <h3 className="text-lg font-semibold text-(--color-foreground) mb-4">
-                Эффективность дисциплин (навыки на час)
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h3 className="font-semibold text-[#eaf0fa]">
+                  Профиль компетенций
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#7f92b0]">
+                  Уникальные компетенции каждой дисциплины по типам
+                </p>
+              </div>
+              <span className="rounded-lg border border-[#2b4572] bg-[#0c1830] p-2 text-[#a9b8d0]">
+                <BarChart3 size={16} />
+              </span>
+            </div>
+
+            {allSkills.length > 0 ? (
+              <ResponsiveContainer width="100%" height={chartHeight}>
+                <BarChart
+                  data={competencyChartData}
+                  layout="vertical"
+                  margin={{ top: 4, right: 12, bottom: 4, left: 4 }}
+                >
+                  <CartesianGrid
+                    horizontal={false}
+                    stroke="#1c2f50"
+                    strokeDasharray="4 4"
+                  />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={AXIS_TICK_STYLE}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="shortName"
+                    width={104}
+                    interval={0}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={AXIS_TICK_STYLE}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "rgba(43,69,114,.18)" }}
+                    contentStyle={TOOLTIP_CONTENT_STYLE}
+                    itemStyle={TOOLTIP_ITEM_STYLE}
+                    labelStyle={TOOLTIP_LABEL_STYLE}
+                    wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+                    labelFormatter={(_label, payload) =>
+                      payload?.[0]?.payload?.name ?? _label
+                    }
+                    formatter={(value, name) => [value, name]}
+                  />
+                  <Legend
+                    iconType="circle"
+                    wrapperStyle={{
+                      color: "#a9b8d0",
+                      fontSize: 12,
+                      paddingTop: 12,
+                    }}
+                  />
+                  {(["УК", "ПК", "ОПК"] as CompetencyType[]).map((type) => (
+                    <Bar
+                      key={type}
+                      dataKey={type}
+                      name={type}
+                      stackId="competencies"
+                      fill={COMPETENCY_COLORS[type]}
+                      isAnimationActive
+                      animationBegin={120}
+                      animationDuration={850}
+                      animationEasing="ease-out"
+                    />
+                  ))}
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <ChartEmptyState />
+            )}
+          </motion.section>
+
+          <motion.section
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ delay: 0.24, duration: 0.4, ease: "easeOut" }}
+            className="relative z-0 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-5 sm:p-6 hover:z-50"
+          >
+            <div className="mb-4 flex items-start justify-between gap-4">
+              <div>
+                <h3 className="font-semibold text-[#eaf0fa]">
+                  Уровни освоения
+                </h3>
+                <p className="mt-1 text-xs leading-relaxed text-[#7f92b0]">
+                  Распределение навыков по уровням для каждого курса
+                </p>
+              </div>
+              <span className="rounded-lg border border-[#2b4572] bg-[#0c1830] p-2 text-[#a9b8d0]">
+                <Target size={16} />
+              </span>
+            </div>
+
+            {allSkills.length > 0 ? (
+              <ResponsiveContainer width="100%" height={chartHeight}>
+                <BarChart
+                  data={levelChartData}
+                  layout="vertical"
+                  margin={{ top: 4, right: 12, bottom: 4, left: 4 }}
+                >
+                  <CartesianGrid
+                    horizontal={false}
+                    stroke="#1c2f50"
+                    strokeDasharray="4 4"
+                  />
+                  <XAxis
+                    type="number"
+                    allowDecimals={false}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={AXIS_TICK_STYLE}
+                  />
+                  <YAxis
+                    type="category"
+                    dataKey="shortName"
+                    width={104}
+                    interval={0}
+                    axisLine={false}
+                    tickLine={false}
+                    tick={AXIS_TICK_STYLE}
+                  />
+                  <Tooltip
+                    cursor={{ fill: "rgba(43,69,114,.18)" }}
+                    contentStyle={TOOLTIP_CONTENT_STYLE}
+                    itemStyle={TOOLTIP_ITEM_STYLE}
+                    labelStyle={TOOLTIP_LABEL_STYLE}
+                    wrapperStyle={TOOLTIP_WRAPPER_STYLE}
+                    labelFormatter={(_label, payload) =>
+                      payload?.[0]?.payload?.name ?? _label
+                    }
+                    formatter={(value, name) => [value, name]}
+                  />
+                  <Legend
+                    iconType="circle"
+                    formatter={(value) =>
+                      LEVEL_LABELS[value as SkillLevel] ?? value
+                    }
+                    wrapperStyle={{
+                      color: "#a9b8d0",
+                      fontSize: 12,
+                      paddingTop: 12,
+                    }}
+                  />
+                  {(["знать", "уметь", "владеть"] as SkillLevel[]).map(
+                    (level) => (
+                      <Bar
+                        key={level}
+                        dataKey={level}
+                        name={level}
+                        stackId="levels"
+                        fill={LEVEL_COLORS[level]}
+                        isAnimationActive
+                        animationBegin={180}
+                        animationDuration={900}
+                        animationEasing="ease-out"
+                      />
+                    ),
+                  )}
+                </BarChart>
+              </ResponsiveContainer>
+            ) : (
+              <ChartEmptyState />
+            )}
+          </motion.section>
+        </div>
+
+        <div
+          className={`grid gap-5 ${
+            overlapData.length > 0 && sharedSkills.length > 0
+              ? "xl:grid-cols-[1.35fr_1fr]"
+              : ""
+          }`}
+        >
+          {overlapData.length > 0 && (
+            <motion.section
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.3, duration: 0.4, ease: "easeOut" }}
+              className="rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-5 sm:p-6"
+            >
+              <div className="mb-5 flex items-start gap-3">
+                <span className="rounded-xl border border-[#a78bfa]/30 bg-[#a78bfa]/10 p-2.5 text-[#a78bfa]">
+                  <Network size={18} />
+                </span>
+                <div>
+                  <h3 className="font-semibold text-[#eaf0fa]">
+                    Пересечения дисциплин
+                  </h3>
+                  <p className="mt-1 text-xs text-[#7f92b0]">
+                    Доля общих компетенций от объединённого набора пары
+                  </p>
+                </div>
+              </div>
+
+              <div className="space-y-4">
+                {overlapData.map((pair, index) => (
+                  <motion.div
+                    key={`${pair.a}-${pair.b}`}
+                    initial={{ opacity: 0, x: -8 }}
+                    animate={{ opacity: 1, x: 0 }}
+                    transition={{
+                      delay: 0.34 + index * 0.045,
+                      duration: 0.3,
+                      ease: "easeOut",
+                    }}
+                    className="rounded-2xl border border-[#1c2f50] bg-[#0c1830]/70 p-4"
+                  >
+                    <div className="flex items-start justify-between gap-4">
+                      <div className="min-w-0">
+                        <p
+                          className="line-clamp-2 text-sm font-medium leading-relaxed text-[#eaf0fa]"
+                          title={`${pair.aName} ↔ ${pair.bName}`}
+                        >
+                          {pair.aName}
+                          <span className="mx-2 text-[#7f92b0]">↔</span>
+                          {pair.bName}
+                        </p>
+                        <p className="mt-1.5 text-xs text-[#7f92b0]">
+                          {pair.sharedCompetencies} общих из {pair.unionSize}{" "}
+                          компетенций
+                        </p>
+                      </div>
+                      <span className="shrink-0 rounded-lg border border-[#a78bfa]/25 bg-[#a78bfa]/10 px-2.5 py-1 text-sm font-bold text-[#c6b3ff]">
+                        {pair.overlapPercent}%
+                      </span>
+                    </div>
+                    <div
+                      className="mt-3 h-2 overflow-hidden rounded-full bg-[#1c2f50]"
+                      role="meter"
+                      aria-label={`Пересечение компетенций: ${pair.aName} и ${pair.bName}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={pair.overlapPercent}
+                    >
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${pair.overlapPercent}%` }}
+                        transition={{
+                          duration: 0.75,
+                          delay: 0.35 + index * 0.05,
+                          ease: "easeOut",
+                        }}
+                        className="h-full rounded-full bg-linear-to-r from-[#6a9bff] via-[#a78bfa] to-[#e2b54a]"
+                      />
+                    </div>
+                    {pair.sharedTypes.length > 0 && (
+                      <div className="mt-3 flex flex-wrap gap-1.5">
+                        {pair.sharedTypes.map((type) => (
+                          <span
+                            key={type}
+                            className="rounded-md border px-2 py-0.5 text-[10px] font-semibold"
+                            style={{
+                              borderColor: `${COMPETENCY_COLORS[type]}50`,
+                              color: COMPETENCY_COLORS[type],
+                              backgroundColor: `${COMPETENCY_COLORS[type]}12`,
+                            }}
+                          >
+                            {type}
+                          </span>
+                        ))}
+                      </div>
+                    )}
+                  </motion.div>
+                ))}
+              </div>
+            </motion.section>
+          )}
+
+          {sharedSkills.length > 0 && (
+            <motion.section
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.36, duration: 0.4, ease: "easeOut" }}
+              className="relative overflow-hidden rounded-3xl border border-[#1c2f50] bg-[linear-gradient(145deg,rgba(19,37,74,.75),rgba(12,24,48,.9))] p-5 sm:p-6"
+            >
+              <div
+                aria-hidden
+                className="pointer-events-none absolute -right-10 -top-12 h-40 w-40 rounded-full bg-[#3cc4cf]/10 blur-[60px]"
+              />
+              <div className="relative">
+                <div className="flex items-center gap-3">
+                  <span className="rounded-xl border border-[#3cc4cf]/30 bg-[#3cc4cf]/10 p-2.5 text-[#3cc4cf]">
+                    <Sparkles size={18} />
+                  </span>
+                  <div>
+                    <h3 className="font-semibold text-[#eaf0fa]">
+                      Общая основа
+                    </h3>
+                    <p className="mt-1 text-xs text-[#7f92b0]">
+                      Компетенции, встречающиеся во всех выбранных дисциплинах
+                    </p>
+                  </div>
+                </div>
+
+                <div className="mt-6 flex items-end gap-3">
+                  <motion.span
+                    key={sharedSkills.length}
+                    initial={{ opacity: 0, y: 8 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ duration: 0.35, ease: "easeOut" }}
+                    className="text-5xl font-bold tracking-tight text-[#3cc4cf]"
+                  >
+                    {sharedSkills.length}
+                  </motion.span>
+                  <span className="pb-1 text-sm text-[#a9b8d0]">
+                    общих компетенций
+                  </span>
+                </div>
+
+                <div className="mt-5 flex flex-wrap gap-2">
+                  {sharedSkills.slice(0, 6).map((skill) => (
+                    <span
+                      key={skill.id}
+                      title={skill.name}
+                      className="max-w-full truncate rounded-xl border border-[#3cc4cf]/20 bg-[#3cc4cf]/[0.07] px-3 py-2 text-xs leading-relaxed text-[#b8e9e9]"
+                    >
+                      {skill.name}
+                    </span>
+                  ))}
+                  {sharedSkills.length > 6 && (
+                    <span className="rounded-xl border border-[#2b4572] bg-[#0c1830]/60 px-3 py-2 text-xs text-[#a9b8d0]">
+                      +{sharedSkills.length - 6} ещё
+                    </span>
+                  )}
+                </div>
+              </div>
+            </motion.section>
+          )}
+        </div>
+
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ delay: 0.42, duration: 0.4, ease: "easeOut" }}
+        >
+          <div className="mb-4 flex items-end justify-between gap-4">
+            <div>
+              <h3 className="font-semibold text-[#eaf0fa]">
+                Вклад каждой дисциплины
               </h3>
-              <p className="text-sm text-(--color-foreground-secondary) mb-4">
-                Показатель плотности информации: сколько навыков приходится на
-                один час обучения
+              <p className="mt-1 text-xs text-[#7f92b0]">
+                Отдельно показываем компетенции, которые есть только в одном
+                курсе
               </p>
             </div>
-            <ResponsiveContainer width="100%" height={300}>
-              <LineChart data={skillsByDiscipline}>
-                <CartesianGrid stroke="var(--color-border)" opacity={0.5} />
-                <XAxis
-                  dataKey="name"
-                  stroke="var(--color-foreground-tertiary)"
-                />
-                <YAxis
-                  stroke="var(--color-foreground-tertiary)"
-                  label={{
-                    value: "Навыки/час",
-                    angle: -90,
-                    position: "insideLeft",
-                  }}
-                />
-                <Tooltip
-                  contentStyle={{
-                    backgroundColor: "var(--color-surface)",
-                    border: `1px solid var(--color-border)`,
-                    borderRadius: "8px",
-                  }}
-                  formatter={(value) => [`${value}%`, "Эффективность"]}
-                  labelFormatter={(label) => `Дисциплина: ${label}`}
-                />
-                <Line
-                  type="monotone"
-                  dataKey="эффективность"
-                  stroke="var(--color-accent)"
-                  strokeWidth={3}
-                  dot={{ r: 5, fill: "var(--color-accent)" }}
-                  activeDot={{ r: 7 }}
-                  name="Эффективность"
-                />
-              </LineChart>
-            </ResponsiveContainer>
-          </motion.div>
-        )}
+            <span className="hidden items-center gap-1.5 text-xs text-[#7f92b0] sm:inline-flex">
+              <ArrowUpRight size={14} />
+              уникальный вклад
+            </span>
+          </div>
 
-        {/* Таблица сравнения дисциплин */}
-        {disciplineComparison.length > 0 && (
-          <motion.div
-            initial={{ opacity: 0, y: 10 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.55 }}
-            className="card mb-8"
-          >
-            <h3 className="text-lg font-semibold text-(--color-foreground) mb-4">
-              Детальное сравнение
-            </h3>
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm">
-                <thead className="bg-(--color-surface-secondary)">
-                  <tr>
-                    <th className="text-left px-4 py-3 font-semibold text-(--color-foreground)">
-                      Дисциплина
-                    </th>
-                    <th className="text-center px-4 py-3 font-semibold text-(--color-foreground)">
-                      Количество навыков
-                    </th>
-                    <th className="text-center px-4 py-3 font-semibold text-(--color-foreground)">
-                      Количество часов
-                    </th>
-                    <th className="text-center px-4 py-3 font-semibold text-(--color-foreground)">
-                      Количество компетенций
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {disciplineComparison.map((discipline, idx) => (
-                    <motion.tr
-                      key={idx}
-                      initial={{ opacity: 0 }}
-                      animate={{ opacity: 1 }}
-                      transition={{ delay: 0.55 + idx * 0.05 }}
-                      className="border-b border-(--color-border) hover:bg-(--color-surface-secondary) transition-colors"
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+            {disciplineBreakdown.map((item, index) => {
+              const accent =
+                DISCIPLINE_ACCENTS[index % DISCIPLINE_ACCENTS.length];
+              const uniqueShare = item.uniqueCompetencyCount
+                ? Math.round(
+                    (item.onlyHereCompetencyCount /
+                      item.uniqueCompetencyCount) *
+                      100,
+                  )
+                : 0;
+
+              return (
+                <motion.article
+                  key={item.discipline.id}
+                  initial={{ opacity: 0, y: 10 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{
+                    delay: 0.46 + index * 0.045,
+                    duration: 0.32,
+                    ease: "easeOut",
+                  }}
+                  className="rounded-2xl border border-[#1c2f50] bg-[#0f1d36] p-4 sm:p-5"
+                >
+                  <div className="flex min-w-0 items-start gap-3">
+                    <span
+                      className="grid h-9 w-9 shrink-0 place-items-center rounded-xl border text-xs font-bold"
+                      style={{
+                        borderColor: `${accent}55`,
+                        color: accent,
+                        backgroundColor: `${accent}12`,
+                      }}
                     >
-                      <td className="px-4 py-3 font-medium text-(--color-foreground)">
-                        {discipline.name}
-                      </td>
-                      <td className="text-center px-4 py-3 text-(--color-foreground-secondary)">
-                        {discipline.skills}
-                      </td>
-                      <td className="text-center px-4 py-3 text-(--color-foreground-secondary)">
-                        {discipline.hours}
-                      </td>
-                      <td className="text-center px-4 py-3 text-(--color-foreground-secondary)">
-                        {discipline.competencies}
-                      </td>
-                    </motion.tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </motion.div>
-        )}
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                    <div className="min-w-0">
+                      <h4
+                        className="line-clamp-2 text-sm font-semibold leading-relaxed text-[#eaf0fa]"
+                        title={item.discipline.name}
+                      >
+                        {item.discipline.name}
+                      </h4>
+                      <p className="mt-1 text-xs text-[#7f92b0]">
+                        Семестр {item.discipline.semester}
+                      </p>
+                    </div>
+                  </div>
 
-        {/* Облако навыков */}
-        <motion.div
-          initial={{ opacity: 0, y: 10 }}
+                  <div className="mt-5 grid grid-cols-2 gap-3">
+                    <div className="rounded-xl border border-[#1c2f50] bg-[#0c1830]/70 p-3">
+                      <p className="text-xl font-bold text-[#eaf0fa]">
+                        {item.uniqueCompetencyCount}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#7f92b0]">
+                        компетенций
+                      </p>
+                    </div>
+                    <div className="rounded-xl border border-[#1c2f50] bg-[#0c1830]/70 p-3">
+                      <p className="text-xl font-bold text-[#eaf0fa]">
+                        {item.skillCount}
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[#7f92b0]">
+                        навыков
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="mt-4">
+                    <div className="mb-2 flex items-center justify-between gap-2 text-xs">
+                      <span className="text-[#a9b8d0]">
+                        Только в этой дисциплине
+                      </span>
+                      <span className="font-semibold" style={{ color: accent }}>
+                        {item.onlyHereCompetencyCount}
+                      </span>
+                    </div>
+                    <div
+                      className="h-1.5 overflow-hidden rounded-full bg-[#1c2f50]"
+                      role="meter"
+                      aria-label={`Уникальные компетенции: ${item.discipline.name}`}
+                      aria-valuemin={0}
+                      aria-valuemax={100}
+                      aria-valuenow={uniqueShare}
+                    >
+                      <motion.div
+                        initial={{ width: 0 }}
+                        animate={{ width: `${uniqueShare}%` }}
+                        transition={{
+                          duration: 0.7,
+                          delay: 0.5 + index * 0.05,
+                          ease: "easeOut",
+                        }}
+                        className="h-full rounded-full"
+                        style={{ backgroundColor: accent }}
+                      />
+                    </div>
+                  </div>
+                </motion.article>
+              );
+            })}
+          </div>
+        </motion.section>
+
+        <motion.section
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ delay: 0.6 }}
-          className="card"
+          transition={{ delay: 0.5, duration: 0.4, ease: "easeOut" }}
+          className="rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-3 sm:p-4"
         >
-          <h3 className="text-lg font-semibold text-(--color-foreground) mb-4 flex items-center gap-2">
-            <div className="w-1 h-5 bg-(--color-primary) rounded" />
-            Облако всех навыков ({totalSkills.length})
-          </h3>
+          <div className="mb-3 flex items-center gap-2 px-2 pt-1">
+            <Target size={16} className="text-[#e2b54a]" />
+            <p className="text-xs text-[#a9b8d0]">
+              Нажмите на навык, чтобы перейти к нему на карте дисциплин.
+            </p>
+          </div>
           <SkillCloud
-            skills={totalSkills}
+            skills={allSkills}
             onSkillClick={onSkillClick}
             className="justify-start"
+            maxHeight="420px"
           />
-        </motion.div>
+        </motion.section>
       </div>
     </motion.div>
   );
 };
+
+function ChartEmptyState() {
+  return (
+    <div className="grid min-h-60 place-items-center rounded-2xl border border-dashed border-[#2b4572] bg-[#0c1830]/50 px-5 text-center">
+      <p className="max-w-sm text-sm leading-relaxed text-[#7f92b0]">
+        Для выбранных дисциплин пока нет данных по навыкам и компетенциям.
+      </p>
+    </div>
+  );
+}

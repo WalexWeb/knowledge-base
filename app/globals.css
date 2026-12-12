@@ -1,9 +1,108 @@
 @import "tailwindcss";
 
+/* Unified knowledge-base dark interface */
+:root {
+  color-scheme: dark;
+  --kb-bg: #070f1d;
+  --kb-bg-2: #0c1830;
+  --kb-card: #0f1d36;
+  --kb-card-2: #13254a;
+  --kb-line: #1c2f50;
+  --kb-line-2: #2b4572;
+  --kb-text: #eaf0fa;
+  --kb-muted: #a9b8d0;
+  --kb-faint: #7f92b0;
+  --kb-brass: #e2b54a;
+}
+
+body {
+  background: var(--kb-bg) !important;
+  color: var(--kb-text);
+}
+
+.dark-theme {
+  position: relative;
+  isolation: isolate;
+  min-height: 100vh;
+  background:
+    linear-gradient(rgba(28, 47, 80, 0.14) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(28, 47, 80, 0.14) 1px, transparent 1px),
+    radial-gradient(circle at 15% 8%, rgba(226, 181, 74, 0.11), transparent 24rem),
+    radial-gradient(circle at 88% 22%, rgba(58, 92, 180, 0.16), transparent 30rem),
+    var(--kb-bg) !important;
+  background-size: 56px 56px, 56px 56px, auto, auto, auto;
+  color: var(--kb-text);
+}
+
+.dark-theme [class*="bg-white"] {
+  background-color: rgba(15, 29, 54, 0.92) !important;
+}
+
+.dark-theme [class*="dark:bg-slate"] {
+  background-color: rgba(15, 29, 54, 0.92) !important;
+}
+
+.dark-theme [class*="border-slate"] {
+  border-color: var(--kb-line) !important;
+}
+
+.dark-theme [class*="text-slate-900"],
+.dark-theme [class*="text-slate-800"] {
+  color: var(--kb-text) !important;
+}
+
+.dark-theme [class*="text-slate-700"],
+.dark-theme [class*="text-slate-600"] {
+  color: var(--kb-muted) !important;
+}
+
+.dark-theme [class*="text-slate-500"],
+.dark-theme [class*="text-slate-400"] {
+  color: var(--kb-faint) !important;
+}
+
+.dark-theme [class*="bg-slate-100"],
+.dark-theme [class*="bg-slate-50"],
+.dark-theme [class*="dark:bg-slate-800"] {
+  background-color: var(--kb-card) !important;
+}
+
+.dark-theme [class*="bg-blue-"],
+.dark-theme [class*="bg-indigo-"],
+.dark-theme [class*="bg-violet-"],
+.dark-theme [class*="bg-cyan-"],
+.dark-theme [class*="bg-emerald-"],
+.dark-theme [class*="bg-green-"],
+.dark-theme [class*="bg-amber-"],
+.dark-theme [class*="bg-orange-"] {
+  border-color: var(--kb-line) !important;
+}
+
+.dark-theme [class*="rounded-2xl"],
+.dark-theme [class*="rounded-3xl"] {
+  box-shadow: 0 18px 50px rgba(0, 0, 0, 0.14);
+}
+
+.dark-theme input,
+.dark-theme select,
+.dark-theme textarea {
+  background: var(--kb-card) !important;
+  color: var(--kb-text) !important;
+  border-color: var(--kb-line) !important;
+}
+
+.dark-theme ::placeholder {
+  color: var(--kb-faint) !important;
+}
+
+.dark-theme table {
+  color: var(--kb-text);
+}
+
 /* Modern Design System - Comprehensive Color & Typography Tokens */
 :root {
   /* Primary brand palette */
-  --color-primary: #06b6d4;
+  --color-primary: #e2b54a;
   --color-primary-50: #ecf8fa;
   --color-primary-100: #cef1f5;
   --color-primary-200: #a5e8ee;
@@ -17,7 +116,7 @@
   --color-primary-950: #083344;
 
   /* Accent palette (Purple-Blue) */
-  --color-accent: #8b5cf6;
+  --color-accent: #6a9bff;
   --color-accent-50: #faf5ff;
   --color-accent-100: #f3e8ff;
   --color-accent-200: #e9d5ff;
@@ -32,16 +131,16 @@
   --color-info: #3b82f6;
 
   /* Semantic colors */
-  --color-background: #f8fafc;
-  --color-surface: #ffffff;
-  --color-surface-secondary: #f1f5f9;
-  --color-surface-tertiary: #e2e8f0;
-  --color-foreground: #0f172a;
-  --color-foreground-secondary: #475569;
-  --color-foreground-tertiary: #64748b;
-  --color-border: #e2e8f0;
-  --color-border-subtle: #cbd5e1;
-  --color-divider: #e2e8f0;
+  --color-background: #070f1d;
+  --color-surface: #0f1d36;
+  --color-surface-secondary: #13254a;
+  --color-surface-tertiary: #1c2f50;
+  --color-foreground: #eaf0fa;
+  --color-foreground-secondary: #a9b8d0;
+  --color-foreground-tertiary: #7f92b0;
+  --color-border: #1c2f50;
+  --color-border-subtle: #2b4572;
+  --color-divider: #1c2f50;
 
   /* Typography scale */
   --font-size-xs: 0.75rem;
@@ -105,16 +204,16 @@
 @media (prefers-color-scheme: dark) {
   :root {
     /* Dark mode semantic colors */
-    --color-background: #0f172a;
-    --color-surface: #1e293b;
-    --color-surface-secondary: #334155;
-    --color-surface-tertiary: #475569;
-    --color-foreground: #f1f5f9;
-    --color-foreground-secondary: #cbd5e1;
-    --color-foreground-tertiary: #94a3b8;
-    --color-border: #334155;
-    --color-border-subtle: #475569;
-    --color-divider: #334155;
+    --color-background: #070f1d;
+    --color-surface: #0f1d36;
+    --color-surface-secondary: #13254a;
+    --color-surface-tertiary: #1c2f50;
+    --color-foreground: #eaf0fa;
+    --color-foreground-secondary: #a9b8d0;
+    --color-foreground-tertiary: #7f92b0;
+    --color-border: #1c2f50;
+    --color-border-subtle: #2b4572;
+    --color-divider: #1c2f50;
 
     /* Dark mode glass */
     --glass-default: rgba(30, 41, 59, 0.8);
