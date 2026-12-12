@@ -40,28 +40,28 @@ const CATEGORY_STYLES: Record<
   { border: string; bg: string; badge: string; glow: string }
 > = {
   K1: {
-    border: "border-cyan-500/40",
-    bg: "bg-cyan-500/10",
-    badge: "bg-cyan-500/20 text-cyan-700 dark:text-cyan-300",
-    glow: "shadow-cyan-500/20",
+    border: "border-[#6a9bff]/40",
+    bg: "bg-[#6a9bff]/10",
+    badge: "bg-[#6a9bff]/15 text-[#6a9bff]",
+    glow: "shadow-[#6a9bff]/10",
   },
   K2: {
-    border: "border-violet-500/40",
-    bg: "bg-violet-500/10",
-    badge: "bg-violet-500/20 text-violet-700 dark:text-violet-300",
-    glow: "shadow-violet-500/20",
+    border: "border-[#a78bfa]/40",
+    bg: "bg-[#a78bfa]/10",
+    badge: "bg-[#a78bfa]/15 text-[#a78bfa]",
+    glow: "shadow-[#a78bfa]/10",
   },
   K3: {
-    border: "border-emerald-500/40",
-    bg: "bg-emerald-500/10",
-    badge: "bg-emerald-500/20 text-emerald-700 dark:text-emerald-300",
-    glow: "shadow-emerald-500/20",
+    border: "border-[#3cc4cf]/40",
+    bg: "bg-[#3cc4cf]/10",
+    badge: "bg-[#3cc4cf]/15 text-[#3cc4cf]",
+    glow: "shadow-[#3cc4cf]/10",
   },
   K4: {
-    border: "border-amber-500/40",
-    bg: "bg-amber-500/10",
-    badge: "bg-amber-500/20 text-amber-700 dark:text-amber-300",
-    glow: "shadow-amber-500/20",
+    border: "border-[#e2b54a]/40",
+    bg: "bg-[#e2b54a]/10",
+    badge: "bg-[#e2b54a]/15 text-[#e2b54a]",
+    glow: "shadow-[#e2b54a]/10",
   },
 };
 
@@ -93,21 +93,19 @@ function SubjectCard({
       animate={{ opacity: 1, y: 0 }}
       className={`rounded-xl border-2 transition-all ${
         isViolation
-          ? "border-red-500/70 bg-red-500/10 shadow-lg shadow-red-500/20"
+          ? "border-[#f0716a]/70 bg-[#f0716a]/10 shadow-lg shadow-[#f0716a]/20"
           : `${style.border} ${style.bg} shadow-md ${style.glow}`
       } ${compact ? "p-3" : "p-4"}`}
     >
       <div className="flex items-start justify-between gap-2 mb-2">
         <span
           className={`text-xs font-bold uppercase tracking-wider px-2.5 py-1 rounded-md ${
-            isViolation
-              ? "bg-red-500/25 text-red-600 dark:text-red-300"
-              : style.badge
+            isViolation ? "bg-[#f0716a]/20 text-[#f0716a]" : style.badge
           }`}
         >
           {CATEGORY_META[subject.category].label}
         </span>
-        <span className="flex items-center gap-1.5 text-sm font-semibold text-slate-500 dark:text-slate-400 shrink-0">
+        <span className="flex shrink-0 items-center gap-1.5 text-sm font-semibold text-[#7f92b0]">
           <Calendar size={14} />
           {subject.semester} сем.
         </span>
@@ -116,7 +114,7 @@ function SubjectCard({
       <h4
         className={`font-semibold leading-snug ${
           compact ? "text-base" : "text-lg"
-        } ${isViolation ? "text-red-700 dark:text-red-200" : "text-slate-900 dark:text-white"}`}
+        } ${isViolation ? "text-[#f0716a]" : "text-[#eaf0fa]"}`}
       >
         {subject.name}
       </h4>
@@ -126,12 +124,12 @@ function SubjectCard({
           {violatedPrereqs.map((p) => (
             <div
               key={p.id}
-              className="flex items-start gap-2 text-sm font-medium text-red-600 dark:text-red-300 bg-red-500/10 p-2.5 rounded-lg"
+              className="flex items-start gap-2 rounded-lg bg-[#f0716a]/10 p-2.5 text-sm font-medium text-[#f0716a]"
             >
               <AlertTriangle size={16} className="shrink-0 mt-0.5" />
               <span>
                 Сначала требуется изучить <br />
-                <strong className="font-bold text-red-700 dark:text-red-200">
+                <strong className="font-bold text-[#f5c2be]">
                   {p.name} <br />({p.semester} сем.)
                 </strong>
               </span>
@@ -141,15 +139,15 @@ function SubjectCard({
       )}
 
       {showPrerequisites && allPrereqs.length > 0 && !isViolation && (
-        <div className="mt-3 pt-3 border-t border-slate-200/60 dark:border-slate-600/40">
-          <p className="text-[10px] uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1.5">
+        <div className="mt-3 border-t border-[#1c2f50] pt-3">
+          <p className="mb-1.5 text-[10px] uppercase tracking-wide text-[#7f92b0]">
             Логически продолжает
           </p>
           <div className="flex flex-wrap gap-1.5">
             {allPrereqs.map((p) => (
               <span
                 key={p.id}
-                className="text-xs px-2 py-0.5 rounded-md bg-slate-200/80 dark:bg-slate-700/80 text-slate-600 dark:text-slate-300"
+                className="rounded-md border border-[#2b4572] bg-[#13254a] px-2 py-0.5 text-xs text-[#a9b8d0]"
               >
                 {p.shortName}
               </span>
@@ -217,10 +215,10 @@ function SemestersView({ subjects }: { subjects: CurriculumSubject[] }) {
   return (
     <div className="space-y-6">
       {violations.size > 0 && (
-        <div className="flex items-start gap-3 p-4 rounded-xl bg-red-500/10 border border-red-500/30">
-          <AlertTriangle size={20} className="text-red-500 shrink-0 mt-0.5" />
+        <div className="flex items-start gap-3 rounded-2xl border border-[#f0716a]/40 bg-[#f0716a]/10 p-4">
+          <AlertTriangle size={20} className="mt-0.5 shrink-0 text-[#f0716a]" />
           <div>
-            <p className="font-semibold text-red-700 dark:text-red-300 text-base">
+            <p className="text-base font-semibold text-[#f0716a]">
               Обнаружено {violations.size}{" "}
               {violations.size === 1
                 ? "нарушение"
@@ -229,7 +227,7 @@ function SemestersView({ subjects }: { subjects: CurriculumSubject[] }) {
                   : "нарушений"}{" "}
               последовательности
             </p>
-            <p className="text-sm text-red-600/80 dark:text-red-400/80 mt-1">
+            <p className="mt-1 text-sm text-[#f5c2be]">
               На карточке указано, какой предмет нужно изучить раньше
             </p>
           </div>
@@ -239,14 +237,14 @@ function SemestersView({ subjects }: { subjects: CurriculumSubject[] }) {
       {semesters.map((sem) => (
         <div key={sem}>
           <div className="flex items-center gap-3 mb-4">
-            <div className="flex items-center justify-center w-10 h-10 rounded-xl bg-indigo-500/15 text-indigo-600 dark:text-indigo-300 font-bold">
+            <div className="flex h-10 w-10 items-center justify-center rounded-xl border border-[#e2b54a]/40 bg-[#e2b54a]/10 font-bold text-[#e2b54a]">
               {sem}
             </div>
             <div>
-              <h3 className="font-bold text-slate-900 dark:text-white text-lg">
+              <h3 className="text-lg font-bold text-[#eaf0fa]">
                 {sem} семестр
               </h3>
-              <p className="text-sm text-slate-500 dark:text-slate-400">
+              <p className="text-sm text-[#7f92b0]">
                 {bySemester.get(sem)?.length ?? 0} дисциплин
               </p>
             </div>
@@ -292,13 +290,16 @@ function subjectsByCategoryForTrajectory(subjects: CurriculumSubject[]) {
 
   for (const cat of CATEGORY_ORDER) {
     const catSubjects = [...(grouped.get(cat) ?? [])].sort((a, b) => {
-      const byPrereq = barycenter(a, previousIndex) - barycenter(b, previousIndex);
+      const byPrereq =
+        barycenter(a, previousIndex) - barycenter(b, previousIndex);
       if (byPrereq !== 0) return byPrereq;
       return a.semester - b.semester || a.name.localeCompare(b.name, "ru");
     });
 
     ordered.set(cat, catSubjects);
-    previousIndex = new Map(catSubjects.map((subject, index) => [subject.id, index]));
+    previousIndex = new Map(
+      catSubjects.map((subject, index) => [subject.id, index]),
+    );
   }
 
   return ordered;
@@ -342,7 +343,7 @@ function TrajectoryView({ subjects }: { subjects: CurriculumSubject[] }) {
             targetHandle: "top",
             type: "smoothstep",
             markerEnd: { type: MarkerType.ArrowClosed },
-            style: { stroke: "#475569", strokeWidth: 1.5, opacity: 0.6 },
+            style: { stroke: "#2b4572", strokeWidth: 1.5, opacity: 0.85 },
           });
         }
         previousSubjectId = subject.id;
@@ -376,7 +377,7 @@ function TrajectoryView({ subjects }: { subjects: CurriculumSubject[] }) {
         targetHandle: "left",
         type: "smoothstep",
         markerEnd: { type: MarkerType.ArrowClosed },
-        style: { stroke: "#6366f1", strokeWidth: 2.5 },
+        style: { stroke: "#6a9bff", strokeWidth: 2.5 },
       });
     }
 
@@ -392,7 +393,7 @@ function TrajectoryView({ subjects }: { subjects: CurriculumSubject[] }) {
   }, [graph, setNodes, setEdges]);
 
   return (
-    <div className="bg-linear-to-br from-slate-50/90 to-indigo-50/90 dark:from-slate-900/90 dark:to-indigo-950/90 backdrop-blur-md rounded-3xl border-2 border-indigo-200/60 dark:border-indigo-700/40 overflow-hidden shadow-2xl shadow-indigo-500/10">
+    <div className="overflow-hidden rounded-3xl border border-[#1c2f50] bg-[#0c1830]">
       <div className="w-full h-[calc(100vh-380px)] min-h-140">
         <ReactFlow
           nodes={nodes}
@@ -414,7 +415,7 @@ function TrajectoryView({ subjects }: { subjects: CurriculumSubject[] }) {
           maxZoom={1.8}
           proOptions={{ hideAttribution: true }}
         >
-          <Background color="#6366f1" gap={32} size={1.5} />
+          <Background color="#1c2f50" gap={32} size={1.2} />
         </ReactFlow>
       </div>
     </div>
@@ -432,17 +433,17 @@ export function CurriculumChainPanel() {
 
   return (
     <div className="space-y-6">
-      <div className="p-5 rounded-2xl bg-white/80 dark:bg-slate-800/60 backdrop-blur border border-slate-200 dark:border-slate-700/60 space-y-4">
+      <div className="space-y-4 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-5">
         <div className="flex flex-wrap gap-2">
           {viewTabs.map(({ id, label, icon: Icon }) => (
             <button
               key={id}
               type="button"
               onClick={() => setViewMode(id)}
-              className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-sm font-semibold transition-all border ${
+              className={`flex items-center gap-2 rounded-xl border px-4 py-2.5 text-sm font-semibold transition-all ${
                 viewMode === id
-                  ? "bg-indigo-500/15 border-indigo-500/50 text-indigo-700 dark:text-indigo-300 shadow-sm"
-                  : "bg-slate-100/80 dark:bg-slate-900/40 border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-400 hover:border-indigo-400/40"
+                  ? "border-[#e2b54a] bg-[#13254a] text-[#f5dc9a]"
+                  : "border-[#1c2f50] bg-[#0c1830] text-[#a9b8d0] hover:border-[#2b4572]"
               }`}
             >
               <Icon size={16} />
@@ -451,7 +452,7 @@ export function CurriculumChainPanel() {
           ))}
         </div>
 
-        <div className="flex items-start gap-2 text-sm text-slate-500 dark:text-slate-400">
+        <div className="flex items-start gap-2 text-sm text-[#7f92b0]">
           <Info size={16} className="shrink-0 mt-0.5" />
           <span>
             {viewMode === "categories" &&

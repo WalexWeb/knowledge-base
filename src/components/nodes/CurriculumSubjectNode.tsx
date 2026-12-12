@@ -13,27 +13,27 @@ const CATEGORY_ACCENT: Record<
   { card: string; icon: string; text: string; iconComponent: any }
 > = {
   K1: {
-    card: "hover:border-cyan-400 dark:hover:border-cyan-500",
-    icon: "from-cyan-100 to-cyan-200 dark:from-cyan-900/50 dark:to-cyan-800/50",
-    text: "text-cyan-600 dark:text-cyan-400",
+    card: "hover:border-[#6a9bff]",
+    icon: "border border-[#6a9bff]/40 bg-[#6a9bff]/15",
+    text: "text-[#6a9bff]",
     iconComponent: GraduationCap,
   },
   K2: {
-    card: "hover:border-violet-400 dark:hover:border-violet-500",
-    icon: "from-violet-100 to-violet-200 dark:from-violet-900/50 dark:to-violet-800/50",
-    text: "text-violet-600 dark:text-violet-400",
+    card: "hover:border-[#a78bfa]",
+    icon: "border border-[#a78bfa]/40 bg-[#a78bfa]/15",
+    text: "text-[#a78bfa]",
     iconComponent: Code,
   },
   K3: {
-    card: "hover:border-emerald-400 dark:hover:border-emerald-500",
-    icon: "from-emerald-100 to-emerald-200 dark:from-emerald-900/50 dark:to-emerald-800/50",
-    text: "text-emerald-600 dark:text-emerald-400",
+    card: "hover:border-[#3cc4cf]",
+    icon: "border border-[#3cc4cf]/40 bg-[#3cc4cf]/15",
+    text: "text-[#3cc4cf]",
     iconComponent: Database,
   },
   K4: {
-    card: "hover:border-amber-400 dark:hover:border-amber-500",
-    icon: "from-amber-100 to-amber-200 dark:from-amber-900/50 dark:to-amber-800/50",
-    text: "text-amber-600 dark:text-amber-400",
+    card: "hover:border-[#e2b54a]",
+    icon: "border border-[#e2b54a]/40 bg-[#e2b54a]/15",
+    text: "text-[#e2b54a]",
     iconComponent: Cpu,
   },
 };
@@ -54,11 +54,11 @@ export default memo(function CurriculumSubjectNode({
       <Handle type="source" position={Position.Right} id="right" />
 
       <div
-        className={`w-100 rounded-3xl border-2 border-slate-200 dark:border-slate-700 bg-white/90 dark:bg-slate-900/90 backdrop-blur-md p-8 shadow-2xl transition-all duration-300 hover:shadow-3xl hover:-translate-y-1 ${accent.card}`}
+        className={`w-100 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-8 shadow-2xl transition-all duration-300 hover:-translate-y-1 ${accent.card}`}
       >
         <div className="flex items-start gap-5">
           <div
-            className={`p-4 rounded-2xl bg-linear-to-br ${accent.icon} shrink-0`}
+            className={`shrink-0 rounded-2xl p-4 ${accent.icon}`}
           >
             <IconComponent size={40} className={accent.text} />
           </div>
@@ -68,10 +68,10 @@ export default memo(function CurriculumSubjectNode({
             >
               {CATEGORY_META[data.category].label}
             </div>
-            <div className="text-2xl font-bold leading-tight text-slate-900 dark:text-white wrap-break-word">
+            <div className="wrap-break-word text-2xl font-bold leading-tight text-[#eaf0fa]">
               {data.name}
             </div>
-            <div className="flex items-center gap-3 mt-4 text-base font-semibold text-slate-500 dark:text-slate-400">
+            <div className="mt-4 flex items-center gap-3 text-base font-semibold text-[#7f92b0]">
               <Calendar size={18} />
               {data.semester} семестр
             </div>

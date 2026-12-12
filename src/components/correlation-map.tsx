@@ -1,611 +1,1064 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
-import { Discipline } from "../types";
+import { motion } from "framer-motion";
 import {
-  Search,
-  Filter,
-  Grid3x3,
-  List,
   BarChart3,
+  BookOpen,
+  ChevronDown,
+  Filter,
+  Network,
+  Search,
   Target,
-  Briefcase,
-  Wrench,
 } from "lucide-react";
+import {
+  CartesianGrid,
+  Cell,
+  ResponsiveContainer,
+  Scatter,
+  ScatterChart,
+  Tooltip,
+  XAxis,
+  YAxis,
+  ZAxis,
+} from "recharts";
+import type { TooltipProps } from "recharts";
+import type { CompetencyType, Discipline, SkillLevel } from "../types";
+import { competencyBaseId } from "../utils/comparison-stats";
 
 interface CorrelationMapProps {
   disciplines: Discipline[];
+  loading: boolean;
+  error: string | null;
 }
 
-type ViewMode = "heatmap" | "list" | "pairwise";
-type CompetencyFilter = "all" | "УК" | "ПК" | "ОПК";
-type SortBy = "name" | "correlation" | "semester";
+type CompetencyFilter = "all" | CompetencyType;
+type SortBy = "shared" | "coverage" | "name";
+type LevelDetails = Record<SkillLevel, string[]>;
+type ScopeFilter = "all" | string;
 
-export const CorrelationMap: React.FC<CorrelationMapProps> = ({
-  disciplines,
-}) => {
-  const [viewMode, setViewMode] = useState<ViewMode>("heatmap");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [competencyFilter, setCompetencyFilter] =
-    useState<CompetencyFilter>("all");
-  const [sortBy, setSortBy] = useState<SortBy>("correlation");
-  const [hoveredCell, setHoveredCell] = useState<string | null>(null);
-  const [selectedPair, setSelectedPair] = useState<{
-    from: string;
-    to: string;
-  } | null>(null);
+interface CompetencySummary {
+  id: string;
+  type: CompetencyType;
+  description: string;
+  fallbackName: string;
+  levels: LevelDetails;
+}
 
-  const correlationData = useMemo(() => {
-    const competencies = ["УК", "ПК", "ОПК"] as const;
-    const matrix: Record<
-      string,
-      Record<string, { correlation: number; types: Set<string> }>
-    > = {};
+interface SharedCompetency extends CompetencySummary {
+  firstLevels: LevelDetails;
+  secondLevels: LevelDetails;
+}
 
-    disciplines.forEach((d1) => {
-      matrix[d1.id] = {};
-      disciplines.forEach((d2) => {
-        if (d1.id !== d2.id) {
-          let correlation = 0;
-          const commonTypes = new Set<string>();
+interface RelatedDiscipline {
+  id: string;
+  displayName: string;
+  focusDisplayName: string;
+  sharedCompetencies: SharedCompetency[];
+  typeCounts: Record<CompetencyType, number>;
+  dominantType: CompetencyType;
+  focusCoverage: number;
+  peerCoverage: number;
+  sharedCount: number;
+}
 
-          competencies.forEach((comp) => {
-            const d1HasComp = d1.skills.some((s) => s.type === comp);
-            const d2HasComp = d2.skills.some((s) => s.type === comp);
-            if (d1HasComp && d2HasComp) {
-              correlation++;
-              commonTypes.add(comp);
-            }
-          });
+const COMPETENCY_TYPES: CompetencyType[] = ["УК", "ПК", "ОПК"];
+const SKILL_LEVELS: SkillLevel[] = ["знать", "уметь", "владеть"];
 
-          matrix[d1.id][d2.id] = { correlation, types: commonTypes };
-        }
-      });
-    });
+const TYPE_COLORS: Record<CompetencyType, string> = {
+  УК: "#6a9bff",
+  ПК: "#a78bfa",
+  ОПК: "#3cc4cf",
+};
 
-    return matrix;
-  }, [disciplines]);
+const TYPE_LABELS: Record<CompetencyType, string> = {
+  УК: "Универсальные",
+  ПК: "Профессиональные",
+  ОПК: "Общепрофессиональные",
+};
 
-  const filteredDisciplines = useMemo(() => {
-    let result = disciplines.filter((d) =>
-      d.name.toLowerCase().includes(searchQuery.toLowerCase()),
-    );
+function emptyLevelDetails(): LevelDetails {
+  return { знать: [], уметь: [], владеть: [] };
+}
 
-    if (competencyFilter !== "all") {
-      result = result.filter((d) =>
-        d.skills.some((s) => s.type === competencyFilter),
-      );
+function getDisciplineContext(discipline: Discipline) {
+  return [discipline.directionName, discipline.specializationName]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function getDisciplineLabel(discipline: Discipline) {
+  const context = getDisciplineContext(discipline);
+  return [
+    discipline.name,
+    context || undefined,
+    `семестр ${discipline.semester}`,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+function createCompetencyMap(discipline: Discipline) {
+  const competencies = new Map<string, CompetencySummary>();
+
+  for (const skill of discipline.skills) {
+    const id = competencyBaseId(skill.id);
+    let competency = competencies.get(id);
+    if (!competency) {
+      competency = {
+        id,
+        type: skill.type,
+        description: skill.description?.trim() ?? "",
+        fallbackName: skill.name,
+        levels: emptyLevelDetails(),
+      };
+      competencies.set(id, competency);
     }
 
-    return result.sort((a, b) => {
-      if (sortBy === "name") return a.name.localeCompare(b.name);
-      if (sortBy === "semester") return a.semester - b.semester;
-      return 0;
+    if (!competency.description && skill.description?.trim()) {
+      competency.description = skill.description.trim();
+    }
+    if (!competency.fallbackName && skill.name) {
+      competency.fallbackName = skill.name;
+    }
+    if (!competency.levels[skill.level].includes(skill.name)) {
+      competency.levels[skill.level].push(skill.name);
+    }
+  }
+
+  return competencies;
+}
+
+function compareCompetencies(
+  first: Map<string, CompetencySummary>,
+  second: Map<string, CompetencySummary>,
+  filter: CompetencyFilter,
+): SharedCompetency[] {
+  const shared: SharedCompetency[] = [];
+
+  for (const [id, firstCompetency] of first) {
+    const secondCompetency = second.get(id);
+    if (!secondCompetency) continue;
+    if (filter !== "all" && firstCompetency.type !== filter) continue;
+
+    shared.push({
+      ...firstCompetency,
+      description:
+        firstCompetency.description ||
+        secondCompetency.description ||
+        firstCompetency.fallbackName ||
+        secondCompetency.fallbackName,
+      firstLevels: firstCompetency.levels,
+      secondLevels: secondCompetency.levels,
     });
-  }, [searchQuery, competencyFilter, sortBy, disciplines]);
+  }
 
-  const pairwiseCorrelations = useMemo(() => {
-    const pairs: Array<{
-      d1: Discipline;
-      d2: Discipline;
-      correlation: number;
-      types: Set<string>;
-    }> = [];
+  return shared;
+}
 
-    filteredDisciplines.forEach((d1, i) => {
-      filteredDisciplines.forEach((d2, j) => {
-        if (i < j && correlationData[d1.id]?.[d2.id]) {
-          const { correlation, types } = correlationData[d1.id][d2.id];
-          if (correlation > 0) {
-            pairs.push({ d1, d2, correlation, types });
-          }
-        }
-      });
-    });
+function countCompetencies(
+  competencies: Map<string, CompetencySummary>,
+  filter: CompetencyFilter,
+) {
+  if (filter === "all") return competencies.size;
+  return [...competencies.values()].filter(
+    (competency) => competency.type === filter,
+  ).length;
+}
 
-    return pairs.sort((a, b) => b.correlation - a.correlation);
-  }, [filteredDisciplines, correlationData]);
+function sharedCompetencyLabel(count: number) {
+  const lastTwoDigits = count % 100;
+  const lastDigit = count % 10;
+  if (lastTwoDigits >= 11 && lastTwoDigits <= 14) {
+    return "общих компетенций";
+  }
+  if (lastDigit === 1) return "общая компетенция";
+  if (lastDigit >= 2 && lastDigit <= 4) return "общие компетенции";
+  return "общих компетенций";
+}
 
-  const getHeatmapColor = (correlation: number) => {
-    if (correlation === 0)
-      return "bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700";
-    if (correlation === 1)
-      return "bg-blue-200 dark:bg-blue-900/40 hover:bg-blue-300 dark:hover:bg-blue-900/60";
-    if (correlation === 2)
-      return "bg-emerald-300 dark:bg-emerald-900/50 hover:bg-emerald-400 dark:hover:bg-emerald-900/70";
-    return "bg-purple-400 dark:bg-purple-900/60 hover:bg-purple-500 dark:hover:bg-purple-900/80";
-  };
-
-  const competencyStats = useMemo(() => {
-    const stats = { УК: 0, ПК: 0, ОПК: 0 };
-    disciplines.forEach((d) => {
-      const types = new Set(d.skills.map((s) => s.type));
-      types.forEach((type) => {
-        stats[type as keyof typeof stats]++;
-      });
-    });
-    return stats;
-  }, [disciplines]);
+function isRelatedDiscipline(value: unknown): value is RelatedDiscipline {
+  if (typeof value !== "object" || value === null) return false;
 
   return (
-    <div className="space-y-8">
-      {/* Заголовок с элементами управления */}
-      <div className="space-y-4">
-        {/* Кнопки режимов просмотра */}
-        <div className="flex items-center gap-2 bg-slate-50 dark:bg-slate-800/50 p-2 rounded-lg border border-slate-200 dark:border-slate-700 w-fit">
-          {[
-            { mode: "heatmap" as const, icon: Grid3x3, label: "Heatmap" },
-            { mode: "list" as const, icon: List, label: "Список" },
-            { mode: "pairwise" as const, icon: BarChart3, label: "Пары" },
-          ].map(({ mode, icon: Icon, label }) => (
-            <motion.button
-              key={mode}
-              onClick={() => setViewMode(mode)}
-              whileHover={{ scale: 1.05 }}
-              whileTap={{ scale: 0.95 }}
-              className={`flex items-center gap-2 px-4 py-2 rounded-lg transition-all font-medium text-sm ${
-                viewMode === mode
-                  ? "bg-white dark:bg-slate-900 text-blue-600 dark:text-blue-400 shadow-sm"
-                  : "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200"
-              }`}
-            >
-              <Icon size={18} />
-              {label}
-            </motion.button>
-          ))}
+    "displayName" in value &&
+    typeof value.displayName === "string" &&
+    "focusDisplayName" in value &&
+    typeof value.focusDisplayName === "string" &&
+    "sharedCount" in value &&
+    typeof value.sharedCount === "number" &&
+    "focusCoverage" in value &&
+    typeof value.focusCoverage === "number" &&
+    "peerCoverage" in value &&
+    typeof value.peerCoverage === "number" &&
+    "typeCounts" in value
+  );
+}
+
+function CorrelationTooltip({ active, payload }: TooltipProps<number, string>) {
+  const data = payload?.[0]?.payload;
+  if (!active || !isRelatedDiscipline(data)) return null;
+
+  return (
+    <div
+      role="status"
+      className="max-w-[min(360px,calc(100vw-32px))] space-y-3 rounded-xl border border-[#536783] bg-[#0c1830] p-4 text-white shadow-2xl"
+    >
+      <div>
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-white/60">
+          Выбранная дисциплина
+        </p>
+        <p className="mt-1 wrap-break-word text-xs font-medium leading-relaxed text-white">
+          {data.focusDisplayName}
+        </p>
+      </div>
+
+      <div className="border-t border-white/15 pt-3">
+        <p className="text-[10px] font-semibold uppercase tracking-wide text-white/60">
+          Дисциплина в точке
+        </p>
+        <p className="mt-1 wrap-break-word text-sm font-semibold leading-relaxed text-white">
+          {data.displayName}
+        </p>
+      </div>
+
+      <div className="grid grid-cols-2 gap-2 border-t border-white/15 pt-3">
+        <div>
+          <p className="text-[10px] text-white/65">Общие компетенции</p>
+          <p className="mt-0.5 text-sm font-bold text-white">
+            {data.sharedCount} {sharedCompetencyLabel(data.sharedCount)}
+          </p>
         </div>
-
-        {/* Фильтры и поиск */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
-          {/* Поиск */}
-          <div className="relative md:col-span-2">
-            <Search
-              size={18}
-              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
-            />
-            <input
-              type="text"
-              placeholder="Поиск дисциплин..."
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="w-full pl-10 pr-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white placeholder-slate-400 dark:placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
-            />
-          </div>
-
-          {/* Фильтр компетенций */}
-          <select
-            value={competencyFilter}
-            onChange={(e) =>
-              setCompetencyFilter(e.target.value as CompetencyFilter)
-            }
-            className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-sm font-medium"
-          >
-            <option value="all">Все компетенции</option>
-            <option value="УК">УК - Универсальные</option>
-            <option value="ПК">ПК - Профессиональные</option>
-            <option value="ОПК">ОПК - Общепрофессиональные</option>
-          </select>
-
-          {/* Сортировка */}
-          <select
-            value={sortBy}
-            onChange={(e) => setSortBy(e.target.value as SortBy)}
-            className="px-4 py-2.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/50 text-sm font-medium"
-          >
-            <option value="correlation">По корреляции</option>
-            <option value="name">По названию</option>
-            <option value="semester">По семестру</option>
-          </select>
+        <div>
+          <p className="text-[10px] text-white/65">Доля совпадения</p>
+          <p className="mt-0.5 text-sm font-bold text-white">
+            {data.focusCoverage}% / {data.peerCoverage}%
+          </p>
+          <p className="text-[9px] leading-relaxed text-white/60">
+            выбранная / дисциплина в точке
+          </p>
         </div>
       </div>
 
-      {/* Статистика компетенций */}
-      <motion.div
-        initial={{ opacity: 0, y: 10 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="grid grid-cols-1 md:grid-cols-3 gap-4"
-      >
-        {[
-          {
-            label: "Универсальные",
-            type: "УК" as const,
-            color: "blue",
-            Icon: Target,
-          },
-          {
-            label: "Профессиональные",
-            type: "ПК" as const,
-            color: "emerald",
-            Icon: Briefcase,
-          },
-          {
-            label: "Общепрофессиональные",
-            type: "ОПК" as const,
-            color: "purple",
-            Icon: Wrench,
-          },
-        ].map(({ label, type, color, Icon }) => (
-          <motion.div
-            key={type}
-            whileHover={{ scale: 1.02 }}
-            className={`p-4 rounded-xl border bg-linear-to-br border-${color}-200 dark:border-${color}-700/50 from-${color}-50 to-${color}-100 dark:from-${color}-900/20 dark:to-${color}-800/20`}
-          >
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <Icon
-                  size={32}
-                  className={`text-${color}-600 dark:text-${color}-400`}
-                />
-                <h3 className="font-bold text-sm text-slate-900 dark:text-white">
-                  {label}
-                </h3>
-              </div>
+      <div className="flex flex-wrap gap-x-3 gap-y-1 border-t border-white/15 pt-3">
+        {COMPETENCY_TYPES.filter((type) => data.typeCounts[type] > 0).map(
+          (type) => (
+            <span
+              key={type}
+              className="inline-flex items-center gap-1.5 text-[10px] text-white"
+            >
               <span
-                className={`text-2xl font-bold text-${color}-600 dark:text-${color}-400`}
-              >
-                {competencyStats[type]}
-              </span>
-            </div>
-            <p className="text-xs text-slate-600 dark:text-slate-400">
-              дисциплин
-            </p>
-          </motion.div>
-        ))}
-      </motion.div>
+                className="h-2 w-2 rounded-full"
+                style={{ backgroundColor: TYPE_COLORS[type] }}
+              />
+              {type}: {data.typeCounts[type]}
+            </span>
+          ),
+        )}
+      </div>
+    </div>
+  );
+}
 
-      {/* Режимы просмотра */}
-      <AnimatePresence mode="wait">
-        {/* Представление тепловой карты */}
-        {viewMode === "heatmap" && (
-          <motion.div
-            key="heatmap"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="space-y-4"
-          >
-            <div className="bg-white dark:bg-slate-800/50 rounded-xl border border-slate-200 dark:border-slate-700/50 p-6 overflow-x-auto">
-              <div className="mb-6 p-4 bg-slate-50 dark:bg-slate-700/30 rounded-lg text-sm">
-                <p className="font-semibold mb-3 text-slate-900 dark:text-white flex items-center gap-2">
-                  <Filter size={16} />
-                  Легенда корреляций
-                </p>
-                <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-                  {[
-                    {
-                      value: 0,
-                      label: "0 - Нет связей",
-                      color: "bg-slate-100 dark:bg-slate-800",
-                    },
-                    {
-                      value: 1,
-                      label: "1 - Слабая",
-                      color: "bg-blue-200 dark:bg-blue-900/40",
-                    },
-                    {
-                      value: 2,
-                      label: "2 - Средняя",
-                      color: "bg-emerald-300 dark:bg-emerald-900/50",
-                    },
-                    {
-                      value: 3,
-                      label: "3 - Сильная",
-                      color: "bg-purple-400 dark:bg-purple-900/60",
-                    },
-                  ].map(({ label, color }) => (
-                    <div key={label} className="flex items-center gap-2">
-                      <div className={`w-4 h-4 rounded ${color}`}></div>
-                      <span className="text-xs">{label}</span>
-                    </div>
+function EvidenceColumn({
+  disciplineName,
+  levels,
+}: {
+  disciplineName: string;
+  levels: LevelDetails;
+}) {
+  const populatedLevels = SKILL_LEVELS.filter(
+    (level) => levels[level].length > 0,
+  );
+
+  return (
+    <div className="min-w-0 rounded-xl border border-[#1c2f50] bg-[#0c1830]/70 p-3">
+      <p className="mb-3 wrap-break-word text-xs font-semibold text-[#a9b8d0]">
+        {disciplineName}
+      </p>
+      {populatedLevels.length > 0 ? (
+        <div className="space-y-3">
+          {populatedLevels.map((level) => (
+            <div key={level}>
+              <span className="text-[10px] font-semibold uppercase tracking-wide text-[#7f92b0]">
+                {level}
+              </span>
+              <ul className="mt-1 space-y-1">
+                {levels[level].map((description, index) => (
+                  <li
+                    key={`${level}-${index}`}
+                    className="wrap-break-word text-xs leading-relaxed text-[#d3deee]"
+                  >
+                    {description}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-xs text-[#7f92b0]">Нет описания уровней</p>
+      )}
+    </div>
+  );
+}
+
+export const CorrelationMap: React.FC<CorrelationMapProps> = ({
+  disciplines,
+  loading,
+  error,
+}) => {
+  const [scopeFilter, setScopeFilter] = useState<ScopeFilter>("all");
+  const [semesterFilter, setSemesterFilter] = useState<number | "all">("all");
+  const [competencyFilter, setCompetencyFilter] =
+    useState<CompetencyFilter>("all");
+  const [minimumShared, setMinimumShared] = useState(1);
+  const [sortBy, setSortBy] = useState<SortBy>("shared");
+  const [focusId, setFocusId] = useState("");
+  const [focusSearch, setFocusSearch] = useState("");
+  const [detailsId, setDetailsId] = useState("");
+
+  const competencyMaps = useMemo(
+    () =>
+      new Map(
+        disciplines.map((discipline) => [
+          discipline.id,
+          createCompetencyMap(discipline),
+        ]),
+      ),
+    [disciplines],
+  );
+
+  const scopeOptions = useMemo(
+    () =>
+      [...new Set(disciplines.map(getDisciplineContext).filter(Boolean))].sort(
+        (a, b) => a.localeCompare(b, "ru"),
+      ),
+    [disciplines],
+  );
+
+  const scopeDisciplines = useMemo(
+    () =>
+      disciplines.filter(
+        (discipline) =>
+          scopeFilter === "all" ||
+          getDisciplineContext(discipline) === scopeFilter,
+      ),
+    [disciplines, scopeFilter],
+  );
+
+  const semesterOptions = useMemo(
+    () =>
+      [
+        ...new Set(scopeDisciplines.map((discipline) => discipline.semester)),
+      ].sort((a, b) => a - b),
+    [scopeDisciplines],
+  );
+
+  const comparisonDisciplines = useMemo(
+    () =>
+      scopeDisciplines.filter(
+        (discipline) =>
+          semesterFilter === "all" || discipline.semester === semesterFilter,
+      ),
+    [scopeDisciplines, semesterFilter],
+  );
+
+  const rankedFocusOptions = useMemo(() => {
+    const scored = comparisonDisciplines.map((discipline) => {
+      const current = competencyMaps.get(discipline.id);
+      if (!current) return { discipline, score: 0 };
+
+      const score = comparisonDisciplines.reduce((total, other) => {
+        if (other.id === discipline.id) return total;
+        const otherCompetencies = competencyMaps.get(other.id);
+        if (!otherCompetencies) return total;
+        return (
+          total +
+          compareCompetencies(current, otherCompetencies, competencyFilter)
+            .length
+        );
+      }, 0);
+      return { discipline, score };
+    });
+
+    return scored
+      .sort((a, b) => b.score - a.score)
+      .map(({ discipline }) => discipline);
+  }, [comparisonDisciplines, competencyFilter, competencyMaps]);
+
+  const focusOptions = useMemo(() => {
+    const query = focusSearch.trim().toLocaleLowerCase("ru-RU");
+    if (!query) return rankedFocusOptions;
+    return rankedFocusOptions.filter((discipline) =>
+      getDisciplineLabel(discipline).toLocaleLowerCase("ru-RU").includes(query),
+    );
+  }, [focusSearch, rankedFocusOptions]);
+
+  const focusDiscipline =
+    focusOptions.find((discipline) => discipline.id === focusId) ??
+    focusOptions[0] ??
+    null;
+  const focusCompetencies = focusDiscipline
+    ? competencyMaps.get(focusDiscipline.id)
+    : undefined;
+  const focusCompetencyCount = focusCompetencies
+    ? countCompetencies(focusCompetencies, competencyFilter)
+    : 0;
+
+  const relatedDisciplines = useMemo<RelatedDiscipline[]>(() => {
+    if (!focusDiscipline || !focusCompetencies) return [];
+
+    const related = comparisonDisciplines.flatMap((discipline) => {
+      if (discipline.id === focusDiscipline.id) return [];
+      const peerCompetencies = competencyMaps.get(discipline.id);
+      if (!peerCompetencies) return [];
+
+      const sharedCompetencies = compareCompetencies(
+        focusCompetencies,
+        peerCompetencies,
+        competencyFilter,
+      );
+      if (sharedCompetencies.length < minimumShared) return [];
+
+      const typeCounts: Record<CompetencyType, number> = {
+        УК: 0,
+        ПК: 0,
+        ОПК: 0,
+      };
+      sharedCompetencies.forEach((competency) => {
+        typeCounts[competency.type]++;
+      });
+
+      const dominantType = COMPETENCY_TYPES.reduce((dominant, type) =>
+        typeCounts[type] > typeCounts[dominant] ? type : dominant,
+      );
+      const peerCompetencyCount = countCompetencies(
+        peerCompetencies,
+        competencyFilter,
+      );
+      const sharedCount = sharedCompetencies.length;
+      return [
+        {
+          id: discipline.id,
+          displayName: getDisciplineLabel(discipline),
+          focusDisplayName: getDisciplineLabel(focusDiscipline),
+          sharedCompetencies,
+          typeCounts,
+          dominantType,
+          focusCoverage: focusCompetencyCount
+            ? Math.round((sharedCount / focusCompetencyCount) * 100)
+            : 0,
+          peerCoverage: peerCompetencyCount
+            ? Math.round((sharedCount / peerCompetencyCount) * 100)
+            : 0,
+          sharedCount,
+        },
+      ];
+    });
+
+    return related.sort((first, second) => {
+      if (sortBy === "name") {
+        return first.displayName.localeCompare(second.displayName, "ru");
+      }
+      if (sortBy === "coverage") {
+        return (
+          second.focusCoverage +
+          second.peerCoverage -
+          first.focusCoverage -
+          first.peerCoverage
+        );
+      }
+      return second.sharedCount - first.sharedCount;
+    });
+  }, [
+    competencyFilter,
+    competencyMaps,
+    comparisonDisciplines,
+    focusCompetencies,
+    focusCompetencyCount,
+    focusDiscipline,
+    minimumShared,
+    sortBy,
+  ]);
+
+  const connectedCompetencyCount = useMemo(
+    () =>
+      new Set(
+        relatedDisciplines.flatMap((related) =>
+          related.sharedCompetencies.map((competency) => competency.id),
+        ),
+      ).size,
+    [relatedDisciplines],
+  );
+
+  const selectedDetails = relatedDisciplines.find(
+    (related) => related.id === detailsId,
+  );
+
+  const stats = [
+    {
+      label: "Дисциплин в области",
+      value: loading || error ? "—" : comparisonDisciplines.length,
+      icon: BookOpen,
+      color: "#6a9bff",
+    },
+    {
+      label: "Пересекаются с выбранной",
+      value: loading || error ? "—" : relatedDisciplines.length,
+      icon: Network,
+      color: "#3cc4cf",
+    },
+    {
+      label: "Общих компетенций",
+      value: loading || error ? "—" : connectedCompetencyCount,
+      icon: Target,
+      color: "#e2b54a",
+    },
+  ];
+
+  return (
+    <div className="space-y-5">
+      <section className="rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-4 sm:p-5">
+        <div className="mb-4 flex items-start gap-3">
+          <span className="rounded-xl border border-[#e2b54a]/30 bg-[#e2b54a]/10 p-2 text-[#e2b54a]">
+            <Filter size={17} />
+          </span>
+          <div>
+            <h2 className="font-semibold text-[#eaf0fa]">Область анализа</h2>
+            <p className="mt-1 text-xs leading-relaxed text-[#7f92b0]">
+              Выберите программу и дисциплину — диаграмма покажет, где
+              пересекаются компетенции.
+            </p>
+          </div>
+        </div>
+
+        <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-[#a9b8d0]">
+              Направление и специализация
+            </span>
+            <select
+              value={scopeFilter}
+              onChange={(event) => {
+                setScopeFilter(event.target.value);
+                setSemesterFilter("all");
+                setFocusId("");
+                setDetailsId("");
+              }}
+              className="w-full rounded-xl border border-[#1c2f50] bg-[#0c1830] px-3 py-2.5 text-sm text-[#eaf0fa] focus:border-[#e2b54a]/60 focus:outline-none focus:ring-2 focus:ring-[#e2b54a]/20"
+            >
+              <option value="all">Все программы</option>
+              {scopeOptions.map((scope) => (
+                <option key={scope} value={scope}>
+                  {scope}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-[#a9b8d0]">
+              Семестр
+            </span>
+            <select
+              value={semesterFilter}
+              onChange={(event) => {
+                setSemesterFilter(
+                  event.target.value === "all"
+                    ? "all"
+                    : Number(event.target.value),
+                );
+                setFocusId("");
+                setDetailsId("");
+              }}
+              className="w-full rounded-xl border border-[#1c2f50] bg-[#0c1830] px-3 py-2.5 text-sm text-[#eaf0fa] focus:border-[#e2b54a]/60 focus:outline-none focus:ring-2 focus:ring-[#e2b54a]/20"
+            >
+              <option value="all">Все семестры</option>
+              {semesterOptions.map((semester) => (
+                <option key={semester} value={semester}>
+                  Семестр {semester}
+                </option>
+              ))}
+            </select>
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-[#a9b8d0]">
+              Найти дисциплину
+            </span>
+            <span className="relative block">
+              <Search
+                size={16}
+                aria-hidden
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#7f92b0]"
+              />
+              <input
+                type="search"
+                value={focusSearch}
+                onChange={(event) => {
+                  setFocusSearch(event.target.value);
+                  setFocusId("");
+                  setDetailsId("");
+                }}
+                placeholder="По названию или программе"
+                className="w-full rounded-xl border border-[#1c2f50] bg-[#0c1830] py-2.5 pl-9 pr-3 text-sm text-[#eaf0fa] placeholder:text-[#7f92b0] focus:border-[#e2b54a]/60 focus:outline-none focus:ring-2 focus:ring-[#e2b54a]/20"
+              />
+            </span>
+          </label>
+
+          <label className="block">
+            <span className="mb-1.5 block text-xs font-medium text-[#a9b8d0]">
+              Дисциплина для анализа
+            </span>
+            <select
+              value={focusDiscipline?.id ?? ""}
+              onChange={(event) => {
+                setFocusId(event.target.value);
+                setDetailsId("");
+              }}
+              disabled={focusOptions.length === 0}
+              className="w-full rounded-xl border border-[#1c2f50] bg-[#0c1830] px-3 py-2.5 text-sm text-[#eaf0fa] focus:border-[#e2b54a]/60 focus:outline-none focus:ring-2 focus:ring-[#e2b54a]/20 disabled:opacity-50"
+            >
+              {focusOptions.length === 0 ? (
+                <option value="">Нет подходящих дисциплин</option>
+              ) : (
+                focusOptions.map((discipline) => (
+                  <option key={discipline.id} value={discipline.id}>
+                    {getDisciplineLabel(discipline)}
+                  </option>
+                ))
+              )}
+            </select>
+          </label>
+        </div>
+
+        <div className="mt-4 flex flex-col gap-3 border-t border-[#1c2f50] pt-4 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="mr-1 text-xs font-medium text-[#7f92b0]">
+              Тип общих компетенций:
+            </span>
+            {(["all", ...COMPETENCY_TYPES] as CompetencyFilter[]).map(
+              (type) => {
+                const active = competencyFilter === type;
+                const label = type === "all" ? "Все" : type;
+                const color = type === "all" ? "#e2b54a" : TYPE_COLORS[type];
+                return (
+                  <button
+                    key={type}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => {
+                      setCompetencyFilter(type);
+                      setFocusId("");
+                      setDetailsId("");
+                    }}
+                    className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors ${
+                      active
+                        ? "text-[#f5dc9a]"
+                        : "border-[#1c2f50] text-[#7f92b0] hover:border-[#2b4572] hover:text-[#eaf0fa]"
+                    }`}
+                    style={
+                      active
+                        ? {
+                            borderColor: `${color}80`,
+                            backgroundColor: `${color}20`,
+                            color,
+                          }
+                        : undefined
+                    }
+                  >
+                    {label}
+                  </button>
+                );
+              },
+            )}
+          </div>
+
+          <div className="flex flex-wrap items-center gap-3">
+            <label className="flex items-center gap-2 text-xs text-[#a9b8d0]">
+              Минимум общих:
+              <select
+                value={minimumShared}
+                onChange={(event) => {
+                  setMinimumShared(Number(event.target.value));
+                  setDetailsId("");
+                }}
+                className="rounded-lg border border-[#1c2f50] bg-[#0c1830] px-2.5 py-1.5 text-xs text-[#eaf0fa] focus:border-[#e2b54a]/60 focus:outline-none"
+              >
+                <option value={1}>1</option>
+                <option value={2}>2</option>
+                <option value={5}>5</option>
+              </select>
+            </label>
+            <label className="flex items-center gap-2 text-xs text-[#a9b8d0]">
+              Порядок:
+              <select
+                value={sortBy}
+                onChange={(event) => setSortBy(event.target.value as SortBy)}
+                className="rounded-lg border border-[#1c2f50] bg-[#0c1830] px-2.5 py-1.5 text-xs text-[#eaf0fa] focus:border-[#e2b54a]/60 focus:outline-none"
+              >
+                <option value="shared">По числу совпадений</option>
+                <option value="coverage">По доле совпадения</option>
+                <option value="name">По названию</option>
+              </select>
+            </label>
+          </div>
+        </div>
+      </section>
+
+      {error ? (
+        <div
+          role="alert"
+          className="rounded-2xl border border-[#f0716a]/40 bg-[#f0716a]/8 p-5 text-sm text-[#ffc0b8]"
+        >
+          Не удалось загрузить дисциплины для анализа: {error}
+        </div>
+      ) : loading ? (
+        <div
+          role="status"
+          className="rounded-2xl border border-[#1c2f50] bg-[#0c1830]/60 p-5 text-sm text-[#a9b8d0]"
+        >
+          Загружаем дисциплины и компетенции...
+        </div>
+      ) : focusDiscipline ? (
+        <>
+          <section className="rounded-2xl border border-[#1c2f50] bg-[#0f1d36] px-4 py-3 sm:px-5">
+            <div className="grid gap-3 sm:grid-cols-3">
+              {stats.map((stat, index) => (
+                <div
+                  key={stat.label}
+                  className={`flex items-center gap-3 ${
+                    index > 0
+                      ? "border-t border-[#1c2f50] pt-3 sm:border-l sm:border-t-0 sm:pl-4 sm:pt-0"
+                      : ""
+                  }`}
+                >
+                  <stat.icon
+                    size={17}
+                    style={{ color: stat.color }}
+                    aria-hidden
+                  />
+                  <div>
+                    <p className="text-[10px] font-medium uppercase tracking-wide text-[#7f92b0]">
+                      {stat.label}
+                    </p>
+                    <p
+                      className="text-lg font-bold leading-tight"
+                      style={{ color: stat.color }}
+                    >
+                      {stat.value}
+                    </p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          <div className="grid gap-5 xl:grid-cols-[minmax(0,1.55fr)_minmax(320px,.85fr)]">
+            <section className="min-w-0 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-4 sm:p-5">
+              <div className="mb-3 flex flex-wrap items-start justify-between gap-3">
+                <div>
+                  <h2 className="font-semibold text-[#eaf0fa]">
+                    Профиль пересечений
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#a9b8d0]">
+                    Каждая точка — отдельная дисциплина. Наведите на неё, чтобы
+                    увидеть обе дисциплины и детали совпадения.
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-x-3 gap-y-1.5">
+                  {COMPETENCY_TYPES.map((type) => (
+                    <span
+                      key={type}
+                      className="inline-flex items-center gap-1.5 text-[10px] font-medium text-[#a9b8d0]"
+                    >
+                      <span
+                        className="h-2.5 w-2.5 rounded-full"
+                        style={{ backgroundColor: TYPE_COLORS[type] }}
+                      />
+                      {type} · {TYPE_LABELS[type]}
+                    </span>
                   ))}
                 </div>
               </div>
 
-              <table className="w-full text-xs border-collapse">
-                <thead>
-                  <tr>
-                    <th className="p-2 font-semibold bg-slate-100 dark:bg-slate-700 sticky left-0 z-10 text-left text-slate-900 dark:text-white">
-                      Дисциплина
-                    </th>
-                    {filteredDisciplines.slice(0, 15).map((d) => (
-                      <th
-                        key={d.id}
-                        className="p-2 font-semibold bg-slate-100 dark:bg-slate-700 text-center text-slate-900 dark:text-white"
-                      >
-                        <div className="w-12 truncate text-xs" title={d.name}>
-                          {d.name.split(" ").pop()}
-                        </div>
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {filteredDisciplines.slice(0, 15).map((d1) => (
-                    <tr
-                      key={d1.id}
-                      className="hover:bg-slate-50 dark:hover:bg-slate-700/20"
-                    >
-                      <td className="p-2 font-medium bg-slate-50 dark:bg-slate-800/30 sticky left-0 z-10 truncate max-w-xs text-slate-900 dark:text-white text-xs">
-                        {d1.name}
-                      </td>
-                      {filteredDisciplines.slice(0, 15).map((d2) => {
-                        const cellKey = `${d1.id}-${d2.id}`;
-                        const data = correlationData[d1.id]?.[d2.id];
-                        const correlation = data?.correlation ?? 0;
-                        const isHovered = hoveredCell === cellKey;
-
-                        return (
-                          <td
-                            key={d2.id}
-                            className="p-2 text-center"
-                            onMouseEnter={() => setHoveredCell(cellKey)}
-                            onMouseLeave={() => setHoveredCell(null)}
-                          >
-                            <motion.button
-                              onClick={() =>
-                                setSelectedPair({ from: d1.id, to: d2.id })
-                              }
-                              whileHover={{ scale: 1.1 }}
-                              whileTap={{ scale: 0.9 }}
-                              className={`w-10 h-10 rounded-lg flex items-center justify-center font-bold text-xs transition-all cursor-pointer ${getHeatmapColor(correlation)} ${
-                                isHovered
-                                  ? "ring-2 ring-offset-1 ring-blue-500"
-                                  : ""
-                              }`}
-                              title={`${d1.name} ↔ ${d2.name}: ${correlation} компетенций`}
-                            >
-                              {correlation > 0 ? correlation : "—"}
-                            </motion.button>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-
-            {filteredDisciplines.length > 15 && (
-              <div className="p-4 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700/50 rounded-lg text-sm text-amber-800 dark:text-amber-300">
-                Показано 15 из {filteredDisciplines.length} дисциплин.
-                Используйте поиск и фильтры для сокращения списка.
-              </div>
-            )}
-          </motion.div>
-        )}
-
-        {/* Представление списка */}
-        {viewMode === "list" && (
-          <motion.div
-            key="list"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="grid grid-cols-1 md:grid-cols-2 gap-4"
-          >
-            {filteredDisciplines.map((discipline) => {
-              const correlatedCount = Object.values(
-                correlationData[discipline.id] || {},
-              ).filter((d) => d.correlation > 0).length;
-
-              const avgCorrelation =
-                Object.values(correlationData[discipline.id] || {}).reduce(
-                  (sum, d) => sum + d.correlation,
-                  0,
-                ) / Math.max(filteredDisciplines.length - 1, 1);
-
-              return (
-                <motion.div
-                  key={discipline.id}
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  whileHover={{ scale: 1.02 }}
-                  className="p-5 bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg hover:shadow-lg transition-all"
-                >
-                  <div className="flex items-start justify-between mb-3">
-                    <div className="flex-1">
-                      <h4 className="font-bold text-slate-900 dark:text-white">
-                        {discipline.name}
-                      </h4>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Сем. {discipline.semester} · {discipline.hours} часов
-                      </p>
-                    </div>
-                    <div className="text-right">
-                      <p className="text-2xl font-bold text-blue-600 dark:text-blue-400">
-                        {correlatedCount}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400">
-                        коррелирует
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="mb-3">
-                    <div className="flex justify-between mb-1">
-                      <span className="text-xs font-medium text-slate-600 dark:text-slate-400">
-                        Средняя корреляция
-                      </span>
-                      <span className="text-xs font-bold text-slate-900 dark:text-white">
-                        {avgCorrelation.toFixed(2)}
-                      </span>
-                    </div>
-                    <div className="w-full h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
-                      <motion.div
-                        initial={{ width: 0 }}
-                        animate={{ width: `${(avgCorrelation / 3) * 100}%` }}
-                        transition={{ duration: 0.6 }}
-                        className="h-full bg-linear-to-r from-blue-500 via-emerald-500 to-purple-500"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap gap-1">
-                    {["УК", "ПК", "ОПК"].map((type) => {
-                      const hasType = discipline.skills.some(
-                        (s) => s.type === type,
-                      );
-                      return (
-                        <span
-                          key={type}
-                          className={`text-xs px-2 py-0.5 rounded font-medium transition-all ${
-                            hasType
-                              ? type === "УК"
-                                ? "bg-blue-200 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300"
-                                : type === "ПК"
-                                  ? "bg-emerald-200 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300"
-                                  : "bg-purple-200 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300"
-                              : "bg-slate-100 dark:bg-slate-700 text-slate-400 dark:text-slate-500 line-through"
-                          }`}
-                        >
-                          {type}
-                        </span>
-                      );
-                    })}
-                  </div>
-                </motion.div>
-              );
-            })}
-          </motion.div>
-        )}
-
-        {/* Попарное представление */}
-        {viewMode === "pairwise" && (
-          <motion.div
-            key="pairwise"
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="space-y-3"
-          >
-            <div className="p-4 bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-700/50 rounded-lg text-sm text-blue-800 dark:text-blue-300">
-              Найдено {pairwiseCorrelations.length} дополняющих пар дисциплин
-            </div>
-
-            {pairwiseCorrelations.length > 0 ? (
-              pairwiseCorrelations.map((pair, index) => (
-                <motion.div
-                  key={`${pair.d1.id}-${pair.d2.id}`}
-                  initial={{ opacity: 0, x: -20 }}
-                  animate={{ opacity: 1, x: 0 }}
-                  transition={{ delay: index * 0.05 }}
-                  className="p-4 bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700 rounded-lg hover:shadow-lg transition-all"
-                >
-                  <div className="flex items-center justify-between mb-3">
-                    <div className="flex-1">
-                      <p className="text-sm font-bold text-slate-900 dark:text-white">
-                        {pair.d1.name} ↔ {pair.d2.name}
-                      </p>
-                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
-                        Сем. {pair.d1.semester}, {pair.d2.semester}
-                      </p>
-                    </div>
-                    <div
-                      className={`text-center px-4 py-2 rounded-lg font-bold text-white ${
-                        pair.correlation === 1
-                          ? "bg-blue-500"
-                          : pair.correlation === 2
-                            ? "bg-emerald-500"
-                            : "bg-purple-500"
-                      }`}
-                    >
-                      <div className="text-2xl">{pair.correlation}</div>
-                      <div className="text-xs opacity-90">общих</div>
-                    </div>
-                  </div>
-
-                  <div className="flex gap-2 mb-2">
-                    {Array.from(pair.types).map((type) => (
-                      <span
-                        key={type}
-                        className={`text-xs px-2 py-1 rounded-full font-medium ${
-                          type === "УК"
-                            ? "bg-blue-200 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300"
-                            : type === "ПК"
-                              ? "bg-emerald-200 dark:bg-emerald-900/50 text-emerald-700 dark:text-emerald-300"
-                              : "bg-purple-200 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300"
-                        }`}
-                      >
-                        {type}
-                      </span>
-                    ))}
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="bg-slate-50 dark:bg-slate-700/30 p-2 rounded">
-                      <p className="font-medium text-slate-900 dark:text-white">
-                        {pair.d1.skills.length} навыков
-                      </p>
-                      <p className="text-slate-500 dark:text-slate-400">
-                        {pair.d1.hours}ч
-                      </p>
-                    </div>
-                    <div className="bg-slate-50 dark:bg-slate-700/30 p-2 rounded">
-                      <p className="font-medium text-slate-900 dark:text-white">
-                        {pair.d2.skills.length} навыков
-                      </p>
-                      <p className="text-slate-500 dark:text-slate-400">
-                        {pair.d2.hours}ч
-                      </p>
-                    </div>
-                  </div>
-                </motion.div>
-              ))
-            ) : (
-              <div className="p-8 text-center bg-slate-50 dark:bg-slate-800/50 rounded-lg border border-dashed border-slate-300 dark:border-slate-700">
-                <p className="text-slate-600 dark:text-slate-400">
-                  Нет пар дисциплин с общими компетенциями
+              <div className="mb-3 grid gap-2 rounded-2xl border border-[#1c2f50] bg-[#0c1830]/65 p-3 text-xs leading-relaxed text-[#dce6f4] sm:grid-cols-2">
+                <p>
+                  <span className="font-semibold text-white">Ось X:</span> какая
+                  доля компетенций выбранной дисциплины есть у точки.
+                </p>
+                <p>
+                  <span className="font-semibold text-white">Ось Y:</span> какая
+                  доля компетенций дисциплины-точки есть у выбранной.
+                </p>
+                <p>
+                  <span className="font-semibold text-white">Размер:</span>{" "}
+                  количество общих компетенций.
+                </p>
+                <p>
+                  <span className="font-semibold text-white">Цвет:</span>{" "}
+                  преобладающий тип общих компетенций; цифры по типам видны при
+                  наведении.
                 </p>
               </div>
-            )}
-          </motion.div>
-        )}
-      </AnimatePresence>
 
-      {/* Подвал статистики */}
-      <motion.div
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ delay: 0.2 }}
-        className="grid grid-cols-1 md:grid-cols-4 gap-4 pt-4"
-      >
-        <div className="p-5 rounded-xl bg-linear-to-br from-blue-50 to-blue-100 dark:from-blue-900/20 dark:to-blue-800/20 border border-blue-200 dark:border-blue-700/50">
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">
-            Всего дисциплин
+              {relatedDisciplines.length > 0 ? (
+                <ResponsiveContainer width="100%" height={390}>
+                  <ScatterChart
+                    margin={{ top: 16, right: 20, bottom: 20, left: 12 }}
+                  >
+                    <CartesianGrid
+                      stroke="#1c2f50"
+                      strokeDasharray="4 4"
+                      vertical
+                    />
+                    <XAxis
+                      type="number"
+                      dataKey="focusCoverage"
+                      name="Покрытие выбранного курса"
+                      unit="%"
+                      domain={[0, 100]}
+                      tick={{ fill: "#7f92b0", fontSize: 11 }}
+                      tickLine={false}
+                      axisLine={{ stroke: "#2b4572" }}
+                      label={{
+                        value: "Доля выбранной дисциплины",
+                        position: "insideBottom",
+                        offset: -10,
+                        fill: "#a9b8d0",
+                        fontSize: 11,
+                      }}
+                    />
+                    <YAxis
+                      type="number"
+                      dataKey="peerCoverage"
+                      name="Покрытие другой дисциплины"
+                      unit="%"
+                      domain={[0, 100]}
+                      width={44}
+                      tick={{ fill: "#7f92b0", fontSize: 11 }}
+                      tickLine={false}
+                      axisLine={{ stroke: "#2b4572" }}
+                    />
+                    <ZAxis
+                      type="number"
+                      dataKey="sharedCount"
+                      range={[90, 560]}
+                      name="Общие компетенции"
+                    />
+                    <Tooltip<number, string>
+                      cursor={{ stroke: "#e2b54a", strokeDasharray: "4 4" }}
+                      content={(props) => <CorrelationTooltip {...props} />}
+                    />
+                    <Scatter
+                      name="Дисциплины"
+                      data={relatedDisciplines}
+                      isAnimationActive={false}
+                    >
+                      {relatedDisciplines.map((related) => (
+                        <Cell
+                          key={related.id}
+                          fill={TYPE_COLORS[related.dominantType]}
+                          fillOpacity={0.78}
+                          stroke="#0c1830"
+                          strokeWidth={1.5}
+                        />
+                      ))}
+                    </Scatter>
+                  </ScatterChart>
+                </ResponsiveContainer>
+              ) : (
+                <div className="grid min-h-72 place-items-center rounded-2xl border border-dashed border-[#2b4572] bg-[#0c1830]/50 px-5 text-center">
+                  <div>
+                    <Network
+                      size={28}
+                      className="mx-auto mb-3 text-[#7f92b0]"
+                    />
+                    <p className="font-medium text-[#eaf0fa]">
+                      Пересечений не найдено
+                    </p>
+                    <p className="mt-1 max-w-sm text-xs leading-relaxed text-[#7f92b0]">
+                      Измените программу, семестр, тип компетенций или
+                      минимальное число совпадений.
+                    </p>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-2 flex flex-wrap justify-between gap-2 text-[10px] text-[#7f92b0]">
+                <span>Ниже — небольшая доля общих компетенций</span>
+                <span>Выше — значительная часть курса повторяется</span>
+              </div>
+            </section>
+
+            <aside className="min-w-0 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-4 sm:p-5">
+              <div className="flex items-start gap-3">
+                <span className="rounded-xl border border-[#3cc4cf]/30 bg-[#3cc4cf]/10 p-2 text-[#3cc4cf]">
+                  <BarChart3 size={17} />
+                </span>
+                <div>
+                  <h2 className="font-semibold text-[#eaf0fa]">
+                    Разобрать пересечение
+                  </h2>
+                  <p className="mt-1 text-xs leading-relaxed text-[#7f92b0]">
+                    Выберите точный курс, чтобы сравнить формулировки и уровни
+                    освоения.
+                  </p>
+                </div>
+              </div>
+
+              {relatedDisciplines.length > 0 ? (
+                <>
+                  <label className="mt-4 block">
+                    <span className="mb-1.5 block text-xs font-medium text-[#a9b8d0]">
+                      Связанная дисциплина
+                    </span>
+                    <select
+                      value={selectedDetails?.id ?? ""}
+                      onChange={(event) => setDetailsId(event.target.value)}
+                      className="w-full rounded-xl border border-[#1c2f50] bg-[#0c1830] px-3 py-2.5 text-xs leading-relaxed text-[#eaf0fa] focus:border-[#e2b54a]/60 focus:outline-none focus:ring-2 focus:ring-[#e2b54a]/20"
+                    >
+                      <option value="">Выберите дисциплину</option>
+                      {relatedDisciplines.map((related) => (
+                        <option key={related.id} value={related.id}>
+                          {related.displayName} · {related.sharedCount}{" "}
+                          {sharedCompetencyLabel(related.sharedCount)}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+
+                  {selectedDetails ? (
+                    <div className="mt-4">
+                      <div className="mb-3 rounded-xl border border-[#1c2f50] bg-[#0c1830]/60 p-3">
+                        <p
+                          className="wrap-break-word text-sm font-semibold leading-relaxed text-[#eaf0fa]"
+                          title={selectedDetails.displayName}
+                        >
+                          {selectedDetails.displayName}
+                        </p>
+                        <div className="mt-3 space-y-2">
+                          <CoverageBar
+                            label="От выбранной дисциплины"
+                            value={selectedDetails.focusCoverage}
+                            color="#6a9bff"
+                          />
+                          <CoverageBar
+                            label="От связанной дисциплины"
+                            value={selectedDetails.peerCoverage}
+                            color="#3cc4cf"
+                          />
+                        </div>
+                      </div>
+
+                      <div className="max-h-[48vh] space-y-2 overflow-y-auto pr-1">
+                        {selectedDetails.sharedCompetencies.map(
+                          (competency) => (
+                            <details
+                              key={competency.id}
+                              className="group rounded-xl border border-[#1c2f50] bg-[#0c1830]/50"
+                            >
+                              <summary className="flex cursor-pointer list-none items-start gap-2 p-3 [&::-webkit-details-marker]:hidden">
+                                <span
+                                  className="mt-0.5 shrink-0 rounded-md border px-1.5 py-0.5 text-[9px] font-bold"
+                                  style={{
+                                    borderColor: `${TYPE_COLORS[competency.type]}55`,
+                                    color: TYPE_COLORS[competency.type],
+                                    backgroundColor: `${TYPE_COLORS[competency.type]}16`,
+                                  }}
+                                >
+                                  {competency.type}
+                                </span>
+                                <span className="min-w-0 flex-1 wrap-break-word text-xs leading-relaxed text-[#eaf0fa]">
+                                  {competency.description}
+                                </span>
+                                <ChevronDown
+                                  size={14}
+                                  className="mt-0.5 shrink-0 text-[#7f92b0] transition-transform group-open:rotate-180"
+                                />
+                              </summary>
+                              <div className="space-y-2 border-t border-[#1c2f50] p-2">
+                                <EvidenceColumn
+                                  disciplineName={getDisciplineLabel(
+                                    focusDiscipline,
+                                  )}
+                                  levels={competency.firstLevels}
+                                />
+                                <EvidenceColumn
+                                  disciplineName={selectedDetails.displayName}
+                                  levels={competency.secondLevels}
+                                />
+                              </div>
+                            </details>
+                          ),
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="mt-4 rounded-xl border border-dashed border-[#2b4572] bg-[#0c1830]/50 p-4 text-xs leading-relaxed text-[#7f92b0]">
+                      Выберите дисциплину из списка. Общие компетенции будут
+                      сгруппированы по типу; формулировки уровней открываются
+                      отдельно.
+                    </div>
+                  )}
+                </>
+              ) : (
+                <div className="mt-4 rounded-xl border border-dashed border-[#2b4572] bg-[#0c1830]/50 p-4 text-xs leading-relaxed text-[#7f92b0]">
+                  После изменения фильтров здесь появится подробный разбор
+                  пересечений.
+                </div>
+              )}
+            </aside>
+          </div>
+        </>
+      ) : !loading && !error ? (
+        <div className="rounded-2xl border border-dashed border-[#2b4572] bg-[#0c1830]/50 px-5 py-10 text-center">
+          <p className="font-medium text-[#eaf0fa]">
+            Не найдено дисциплин для выбранных фильтров
           </p>
-          <p className="text-3xl font-bold text-blue-600 dark:text-blue-400">
-            {disciplines.length}
+          <p className="mt-1 text-sm text-[#7f92b0]">
+            Измените поиск, семестр или направление подготовки.
           </p>
         </div>
-        <div className="p-5 rounded-xl bg-linear-to-br from-emerald-50 to-emerald-100 dark:from-emerald-900/20 dark:to-emerald-800/20 border border-emerald-200 dark:border-emerald-700/50">
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">
-            Отображается
-          </p>
-          <p className="text-3xl font-bold text-emerald-600 dark:text-emerald-400">
-            {filteredDisciplines.length}
-          </p>
-        </div>
-        <div className="p-5 rounded-xl bg-linear-to-br from-purple-50 to-purple-100 dark:from-purple-900/20 dark:to-purple-800/20 border border-purple-200 dark:border-purple-700/50">
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">
-            Всего навыков
-          </p>
-          <p className="text-3xl font-bold text-purple-600 dark:text-purple-400">
-            {
-              new Set(disciplines.flatMap((d) => d.skills.map((s) => s.id)))
-                .size
-            }
-          </p>
-        </div>
-        <div className="p-5 rounded-xl bg-linear-to-br from-pink-50 to-pink-100 dark:from-pink-900/20 dark:to-pink-800/20 border border-pink-200 dark:border-pink-700/50">
-          <p className="text-sm font-medium text-slate-600 dark:text-slate-400 mb-2">
-            Пар связей
-          </p>
-          <p className="text-3xl font-bold text-pink-600 dark:text-pink-400">
-            {pairwiseCorrelations.length}
-          </p>
-        </div>
-      </motion.div>
+      ) : null}
     </div>
   );
 };
+
+function CoverageBar({
+  label,
+  value,
+  color,
+}: {
+  label: string;
+  value: number;
+  color: string;
+}) {
+  return (
+    <div>
+      <div className="mb-1 flex items-center justify-between gap-2 text-[10px]">
+        <span className="text-[#7f92b0]">{label}</span>
+        <span className="font-semibold" style={{ color }}>
+          {value}%
+        </span>
+      </div>
+      <div
+        className="h-1.5 overflow-hidden rounded-full bg-[#1c2f50]"
+        role="meter"
+        aria-label={label}
+        aria-valuemin={0}
+        aria-valuemax={100}
+        aria-valuenow={value}
+      >
+        <motion.div
+          initial={{ width: 0 }}
+          animate={{ width: `${value}%` }}
+          transition={{ duration: 0.45, ease: "easeOut" }}
+          className="h-full rounded-full"
+          style={{ backgroundColor: color }}
+        />
+      </div>
+    </div>
+  );
+}

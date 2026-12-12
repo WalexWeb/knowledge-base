@@ -13,24 +13,24 @@ const CATEGORY_ICON: Record<
   { from: string; to: string; icon: string }
 > = {
   K1: {
-    from: "from-cyan-100 to-cyan-200 dark:from-cyan-900/50 dark:to-cyan-800/50",
-    to: "text-cyan-600 dark:text-cyan-400",
-    icon: "border-cyan-500/40",
+    from: "border border-[#6a9bff]/40 bg-[#6a9bff]/15",
+    to: "text-[#6a9bff]",
+    icon: "border-[#6a9bff]/40",
   },
   K2: {
-    from: "from-violet-100 to-violet-200 dark:from-violet-900/50 dark:to-violet-800/50",
-    to: "text-violet-600 dark:text-violet-400",
-    icon: "border-violet-500/40",
+    from: "border border-[#a78bfa]/40 bg-[#a78bfa]/15",
+    to: "text-[#a78bfa]",
+    icon: "border-[#a78bfa]/40",
   },
   K3: {
-    from: "from-emerald-100 to-emerald-200 dark:from-emerald-900/50 dark:to-emerald-800/50",
-    to: "text-emerald-600 dark:text-emerald-400",
-    icon: "border-emerald-500/40",
+    from: "border border-[#3cc4cf]/40 bg-[#3cc4cf]/15",
+    to: "text-[#3cc4cf]",
+    icon: "border-[#3cc4cf]/40",
   },
   K4: {
-    from: "from-amber-100 to-amber-200 dark:from-amber-900/50 dark:to-amber-800/50",
-    to: "text-amber-600 dark:text-amber-400",
-    icon: "border-amber-500/40",
+    from: "border border-[#e2b54a]/40 bg-[#e2b54a]/15",
+    to: "text-[#e2b54a]",
+    icon: "border-[#e2b54a]/40",
   },
 };
 
@@ -49,18 +49,15 @@ export default memo(function CurriculumCategoryNode({
       <Handle type="source" position={Position.Bottom} id="bottom" />
 
       <div
-        className={`px-10 py-5 rounded-3xl border ${style.icon} bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-lg`}
+        className={`rounded-3xl border bg-[#0f1d36] px-10 py-5 shadow-lg ${style.icon}`}
       >
         <div className="flex items-center gap-4">
-          <div className={`p-3 rounded-xl bg-linear-to-br ${style.from}`}>
+          <div className={`rounded-xl p-3 ${style.from}`}>
             <Layers size={24} className={style.to} />
           </div>
           <div>
             <div className={`text-sm font-bold uppercase tracking-wider ${style.to}`}>
               {meta.label}
-            </div>
-            <div className="text-xl font-bold text-slate-800 dark:text-white">
-              {meta.title}
             </div>
           </div>
         </div>
