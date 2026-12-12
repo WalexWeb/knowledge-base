@@ -10,10 +10,10 @@ export default function SemesterNode({ data }: any) {
       <Handle type="source" position={Position.Right} id="right" />
       <Handle type="source" position={Position.Bottom} id="bottom" />
 
-      <div className="px-10 py-6 rounded-3xl border border-cyan-500/40 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md shadow-lg hover:shadow-xl transition-all">
+      <div className="rounded-3xl border border-[#2b4572] bg-[#0f1d36] px-10 py-6 shadow-lg transition-all hover:border-[#e2b54a]/50">
         <div className="flex items-center gap-4">
-          <Layers size={26} className="text-cyan-600 dark:text-cyan-400" />
-          <div className="text-2xl font-bold text-slate-800 dark:text-white">
+          <Layers size={26} className="text-[#6a9bff]" />
+          <div className="text-2xl font-bold text-[#eaf0fa]">
             {data.number} семестр
           </div>
         </div>

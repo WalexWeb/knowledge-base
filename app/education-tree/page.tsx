@@ -89,7 +89,7 @@ export default function EducationTreePage() {
             targetHandle: "left",
             type: "smoothstep",
             markerEnd: { type: MarkerType.ArrowClosed },
-            style: { stroke: "#64748b", strokeWidth: 3 },
+            style: { stroke: "#2b4572", strokeWidth: 3 },
           });
         } else if (previousSemesterNodeId) {
           edges.push({
@@ -100,7 +100,7 @@ export default function EducationTreePage() {
             targetHandle: "left",
             type: "smoothstep",
             markerEnd: { type: MarkerType.ArrowClosed },
-            style: { stroke: "#64748b", strokeWidth: 3 },
+            style: { stroke: "#2b4572", strokeWidth: 3 },
           });
         }
         previousSemesterNodeId = semesterNodeId;
@@ -136,7 +136,7 @@ export default function EducationTreePage() {
               target: discNodeId,
               type: "smoothstep",
               markerEnd: { type: MarkerType.ArrowClosed },
-              style: { stroke: "#64748b", strokeWidth: 2.5 },
+              style: { stroke: "#6a9bff", strokeWidth: 2.5 },
             });
           }
 
@@ -147,7 +147,7 @@ export default function EducationTreePage() {
               target: discNodeId,
               type: "smoothstep",
               markerEnd: { type: MarkerType.ArrowClosed },
-              style: { stroke: "#475569", strokeWidth: 2 },
+              style: { stroke: "#2b4572", strokeWidth: 2 },
             });
           }
           previousDiscNodeId = discNodeId;
@@ -167,17 +167,17 @@ export default function EducationTreePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-300">
+      <div className="dark-theme min-h-screen flex items-center justify-center text-[#a9b8d0]">
         Загрузка древа...
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-white via-slate-50 to-indigo-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-slate-900 dark:text-white">
+    <div className="dark-theme min-h-screen">
       <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-0 right-0 w-150 h-150 bg-amber-400/10 dark:bg-amber-500/10 rounded-full blur-3xl" />
-        <div className="absolute bottom-0 left-0 w-150 h-150 bg-indigo-400/10 dark:bg-indigo-500/10 rounded-full blur-3xl" />
+        <div className="absolute top-0 right-0 h-150 w-150 rounded-full bg-[#e2b54a]/10 blur-3xl" />
+        <div className="absolute bottom-0 left-0 h-150 w-150 rounded-full bg-[#1b3f9a]/20 blur-3xl" />
       </div>
 
       <div className="relative z-10">
@@ -189,13 +189,13 @@ export default function EducationTreePage() {
             animate={{ opacity: 1, y: 0 }}
             className="mb-12"
           >
-            <h1 className="text-5xl font-bold mb-3 flex items-center gap-3">
-              <TreePine size={48} className="text-amber-500" />
-              <span className="bg-linear-to-r from-amber-500 to-amber-700 bg-clip-text text-transparent">
-                Древо обучения
+            <h1 className="mt-5 text-5xl font-bold tracking-tight sm:text-7xl">
+              Древо{" "}
+              <span className="bg-linear-to-r from-[#e2b54a] via-[#f5dc9a] to-[#e2b54a] bg-clip-text text-transparent">
+                обучения
               </span>
             </h1>
-            <p className="text-lg text-slate-600 dark:text-slate-300">
+            <p className="mt-4 text-lg text-[#a9b8d0]">
               Визуализация учебного плана специализации
             </p>
           </motion.div>
@@ -204,13 +204,11 @@ export default function EducationTreePage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="mb-8 p-6 bg-white/70 dark:bg-slate-900/70 backdrop-blur-md rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm"
+            className="mb-8 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-6"
           >
-            <div className="flex items-center gap-3 mb-4">
-              <GraduationCap size={20} className="text-indigo-500" />
-              <span className="font-medium text-slate-700 dark:text-slate-300">
-                Специализация:
-              </span>
+            <div className="mb-4 flex items-center gap-3">
+              <GraduationCap size={20} className="text-[#e2b54a]" />
+              <span className="font-medium text-[#a9b8d0]">Специализация:</span>
             </div>
             <div className="flex gap-3 overflow-x-auto pb-2 no-scrollbar">
               {specializations.map((spec) => (
@@ -219,10 +217,10 @@ export default function EducationTreePage() {
                   onClick={() => setSelectedSpecId(spec.id)}
                   whileHover={{ scale: 1.03 }}
                   whileTap={{ scale: 0.97 }}
-                  className={`px-6 py-3 rounded-xl text-sm font-medium whitespace-nowrap transition-all ${
+                  className={`whitespace-nowrap rounded-xl border px-6 py-3 text-sm font-medium transition-all ${
                     selectedSpecId === spec.id
-                      ? "bg-linear-to-r from-indigo-500 to-purple-500 text-white shadow-lg"
-                      : "bg-white dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700"
+                      ? "border-[#e2b54a] bg-[#13254a] text-[#f5dc9a]"
+                      : "border-[#1c2f50] bg-[#0c1830] text-[#a9b8d0] hover:border-[#2b4572]"
                   }`}
                 >
                   {spec.name}
@@ -235,7 +233,7 @@ export default function EducationTreePage() {
           <motion.div
             initial={{ opacity: 0, y: 20 }}
             animate={{ opacity: 1, y: 0 }}
-            className="bg-white/60 dark:bg-slate-900/60 backdrop-blur-md rounded-3xl border border-slate-200 dark:border-slate-700 overflow-hidden shadow-2xl"
+            className="overflow-hidden rounded-3xl border border-[#1c2f50] bg-[#0c1830]"
           >
             <div className="w-full h-[calc(100vh-340px)] min-h-180">
               <ReactFlow
@@ -252,7 +250,7 @@ export default function EducationTreePage() {
                 maxZoom={1.8}
                 proOptions={{ hideAttribution: true }}
               >
-                <Background color="#475569" gap={24} size={1.5} />
+                <Background color="#1c2f50" gap={28} size={1.2} />
               </ReactFlow>
             </div>
           </motion.div>

@@ -13,24 +13,18 @@ export default memo(function DisciplineNode({ data }: any) {
 
       <div
         onClick={() => setOpen(true)}
-        className="group w-115 rounded-3xl border border-slate-200 dark:border-slate-700 
-                   bg-white/80 dark:bg-slate-900/80 backdrop-blur-md p-7 shadow-xl 
-                   cursor-pointer transition-all duration-300 hover:border-amber-400 
-                   dark:hover:border-amber-500 hover:shadow-2xl hover:-translate-y-1"
+        className="group w-115 cursor-pointer rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-7 shadow-xl transition-all duration-300 hover:-translate-y-1 hover:border-[#e2b54a]/70"
       >
         <div className="flex items-start gap-5">
-          <div className="p-4 rounded-2xl bg-linear-to-br from-amber-100 to-amber-200 dark:from-amber-900/50 dark:to-amber-800/50 shrink-0">
-            <BookOpen
-              size={32}
-              className="text-amber-600 dark:text-amber-400"
-            />
+          <div className="shrink-0 rounded-2xl border border-[#e2b54a]/30 bg-[#e2b54a]/10 p-4">
+            <BookOpen size={32} className="text-[#e2b54a]" />
           </div>
 
           <div className="flex-1 min-w-0">
-            <div className="text-2xl font-semibold leading-tight text-slate-900 dark:text-white mb-3 wrap-break-word">
+            <div className="wrap-break-word mb-3 text-2xl font-semibold leading-tight text-[#eaf0fa]">
               {data.name}
             </div>
-            <div className="text-[15.5px] leading-relaxed text-slate-600 dark:text-slate-400 line-clamp-5 group-hover:line-clamp-none wrap-break-word">
+            <div className="wrap-break-word text-[15.5px] leading-relaxed text-[#a9b8d0] line-clamp-5 group-hover:line-clamp-none">
               {data.annotation ||
                 data.description?.slice(0, 220) ||
                 "Загрузка аннотации..."}
@@ -49,11 +43,10 @@ export default memo(function DisciplineNode({ data }: any) {
         >
           <div
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-3xl bg-white/95 dark:bg-slate-900/95 backdrop-blur-2xl 
-                       rounded-3xl border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden"
+            className="w-full max-w-3xl overflow-hidden rounded-3xl border border-[#1c2f50] bg-[#0f1d36] shadow-2xl"
           >
             <div className="px-8 pt-8 pb-6 border-b border-slate-200 dark:border-slate-700 flex items-start gap-5 relative">
-              <div className="p-4 rounded-2xl bg-linear-to-br from-amber-500 to-amber-600 text-white">
+              <div className="rounded-2xl border border-[#e2b54a]/40 bg-[#e2b54a]/15 p-4 text-[#e2b54a]">
                 <BookOpen size={36} />
               </div>
 
