@@ -16,11 +16,11 @@ export default function SimulatorPage() {
   };
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-white via-slate-50 to-blue-50 dark:from-slate-950 dark:via-slate-900 dark:to-slate-950 text-slate-900 dark:text-white">
+    <div className="dark-theme min-h-screen">
       {/* Фоновые элементы */}
       <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-0 right-0 w-96 h-96 bg-cyan-400/10 dark:bg-cyan-500/10 rounded-full blur-3xl"></div>
-        <div className="absolute bottom-0 left-0 w-96 h-96 bg-blue-400/10 dark:bg-blue-500/10 rounded-full blur-3xl"></div>
+        <div className="absolute top-0 right-0 h-96 w-96 rounded-full bg-[#e2b54a]/10 blur-3xl"></div>
+        <div className="absolute bottom-0 left-0 h-96 w-96 rounded-full bg-[#1b3f9a]/20 blur-3xl"></div>
       </div>
 
       <div className="relative z-10">
@@ -33,13 +33,14 @@ export default function SimulatorPage() {
             animate={{ opacity: 1, y: 0 }}
             className="mb-12"
           >
-            <h1 className="text-5xl font-bold mb-3 flex items-center gap-3">
-              <Zap size={40} className="text-cyan-500" />
-              <span className="bg-linear-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent">
-                Симулятор обучения
+
+            <h1 className="mt-5 text-5xl font-bold tracking-tight sm:text-7xl">
+              Симулятор{" "}
+              <span className="bg-linear-to-r from-[#e2b54a] via-[#f5dc9a] to-[#e2b54a] bg-clip-text text-transparent">
+                обучения
               </span>
             </h1>
-            <p className="text-slate-600 dark:text-slate-400 text-lg font-medium">
+            <p className="mt-4 text-[#a9b8d0] text-lg max-w-2xl">
               Выберите дисциплины и посмотрите, какие навыки вы получите
             </p>
           </motion.div>
@@ -51,8 +52,8 @@ export default function SimulatorPage() {
               animate={{ opacity: 1, x: 0 }}
               className="lg:col-span-1 space-y-4"
             >
-              <div className="bg-white dark:bg-slate-800/50 border border-slate-200 dark:border-slate-700/50 rounded-2xl p-6 shadow-sm">
-                <h3 className="text-lg font-bold text-slate-900 dark:text-white mb-5 flex items-center gap-2">
+              <div className="rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-6">
+                <h3 className="mb-5 flex items-center gap-2 text-lg font-bold text-[#eaf0fa]">
                   <BookOpen size={20} /> Все дисциплины
                 </h3>
                 <div className="space-y-2 max-h-[calc(100vh-300px)] overflow-y-auto">
@@ -67,8 +68,8 @@ export default function SimulatorPage() {
                         w-full text-left p-4 rounded-xl transition-all font-medium text-sm border-2
                         ${
                           selectedDisciplines.includes(discipline.id)
-                            ? "bg-linear-to-r from-blue-100 to-blue-50 dark:from-blue-900/40 dark:to-blue-800/30 border-blue-300 dark:border-blue-600/50 text-blue-900 dark:text-blue-200 shadow-md"
-                            : "bg-slate-100 dark:bg-slate-700/30 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700/50 border-slate-300 dark:border-slate-700"
+                            ? "border-[#e2b54a] bg-[#13254a] text-[#f5dc9a]"
+                            : "border-[#1c2f50] bg-[#0c1830] text-[#a9b8d0] hover:border-[#2b4572]"
                         }
                       `}
                     >
@@ -76,8 +77,8 @@ export default function SimulatorPage() {
                       <p
                         className={`text-xs mt-1.5 font-semibold ${
                           selectedDisciplines.includes(discipline.id)
-                            ? "text-blue-700 dark:text-blue-300"
-                            : "text-slate-600 dark:text-slate-400"
+                            ? "text-[#e2b54a]"
+                            : "text-[#7f92b0]"
                         }`}
                       >
                         Сем. {discipline.semester} • {discipline.skills.length}{" "}
@@ -110,9 +111,9 @@ export default function SimulatorPage() {
               initial={{ opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.3 }}
-              className="mt-8 p-6 bg-slate-900/50 border border-slate-700 rounded-xl text-center"
+              className="mt-8 rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-6 text-center"
             >
-              <p className="text-slate-400">
+              <p className="text-[#a9b8d0]">
                 Нажмите на дисциплину слева или используйте быстрый выбор на
                 главной странице
               </p>

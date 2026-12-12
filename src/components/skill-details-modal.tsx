@@ -27,10 +27,10 @@ export const SkillDetailsModal: React.FC<SkillDetailsModalProps> = ({
   disciplinesWithSkill,
   onClose,
 }) => {
-  const COMPETENCY_COLORS = {
-    УК: "from-blue-500 to-blue-600 dark:from-blue-600 dark:to-blue-700",
-    ПК: "from-emerald-500 to-emerald-600 dark:from-emerald-600 dark:to-emerald-700",
-    ОПК: "from-purple-500 to-purple-600 dark:from-purple-600 dark:to-purple-700",
+  const COMPETENCY_COLORS: Record<string, string> = {
+    УК: "#6a9bff",
+    ПК: "#a78bfa",
+    ОПК: "#3cc4cf",
   };
 
   return (
@@ -52,14 +52,8 @@ export const SkillDetailsModal: React.FC<SkillDetailsModalProps> = ({
         transition={{ type: "spring", damping: 25, stiffness: 300 }}
         className="fixed inset-0 z-50 flex items-center justify-center p-4"
       >
-        <motion.div className="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700/50 rounded-2xl shadow-2xl max-w-2xl w-full max-h-[90vh] overflow-y-auto backdrop-blur-xl">
-          {/* Заголовок */}
-          <div
-            className={`
-              relative bg-linear-to-r ${COMPETENCY_COLORS[skill.type]} p-8
-              text-white flex items-start justify-between rounded-t-2xl
-            `}
-          >
+        <motion.div className="max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-3xl border border-[#1c2f50] bg-[#0f1d36] shadow-2xl">
+          <div className="relative flex items-start justify-between border-b border-[#1c2f50] bg-[linear-gradient(160deg,#13254a,#0c1830)] p-8 text-[#eaf0fa]">
             <motion.div className="flex-1">
               <motion.h2
                 initial={{ opacity: 0, y: -10 }}
@@ -68,9 +62,9 @@ export const SkillDetailsModal: React.FC<SkillDetailsModalProps> = ({
               >
                 {skill.name}
               </motion.h2>
-              <div className="flex items-center gap-4 text-sm text-white/90 flex-wrap">
+              <div className="mt-1 flex flex-wrap items-center gap-4 text-sm text-[#a9b8d0]">
                 <div className="flex items-center gap-1">
-                  <Tag size={16} />
+                  <Tag size={16} style={{ color: COMPETENCY_COLORS[skill.type] }} />
                   <span>Тип: {skill.type}</span>
                 </div>
                 <div className="flex items-center gap-1">
@@ -135,7 +129,7 @@ export const SkillDetailsModal: React.FC<SkillDetailsModalProps> = ({
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.2 }}
-              className={`bg-linear-to-r ${COMPETENCY_COLORS[skill.type]} rounded-xl p-5 text-white`}
+              className="rounded-2xl border border-[#1c2f50] bg-[#13254a] p-5 text-[#eaf0fa]"
             >
               <div className="flex items-center gap-2 mb-2">
                 {skill.level === "знать" ? (
@@ -169,7 +163,7 @@ export const SkillDetailsModal: React.FC<SkillDetailsModalProps> = ({
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-linear-to-r from-blue-600 to-blue-700 hover:from-blue-700 hover:to-blue-800 text-white rounded-xl font-medium transition-all shadow-md hover:shadow-lg"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#e2b54a] px-4 py-3 font-medium text-[#1a1406] transition-all"
               >
                 <Share2 size={18} />
                 Поделиться
@@ -177,7 +171,7 @@ export const SkillDetailsModal: React.FC<SkillDetailsModalProps> = ({
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                className="flex-1 flex items-center justify-center gap-2 px-4 py-3 bg-slate-200 dark:bg-slate-700 hover:bg-slate-300 dark:hover:bg-slate-600 text-slate-900 dark:text-white rounded-xl font-medium transition-all shadow-md hover:shadow-lg"
+                className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#2b4572] bg-[#0c1830] px-4 py-3 font-medium text-[#eaf0fa] transition-all"
               >
                 <Download size={18} />
                 Скачать

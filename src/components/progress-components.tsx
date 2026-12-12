@@ -14,12 +14,12 @@ export const ProgressBar: React.FC<ProgressBarProps> = ({
 }) => {
   return (
     <div className="w-full space-y-2">
-      <div className="relative h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+      <div className="relative h-2 overflow-hidden rounded-full bg-[#0c1830]">
         <motion.div
           initial={animated ? { width: 0 } : { width: `${percentage}%` }}
           animate={{ width: `${percentage}%` }}
           transition={animated ? { duration: 1.5, ease: "easeOut" } : {}}
-          className="h-full bg-blue-500 rounded-full"
+          className="h-full rounded-full bg-gradient-to-r from-[#e2b54a] to-[#f5dc9a]"
         />
       </div>
       <div className="flex items-center justify-between">
@@ -66,12 +66,12 @@ export const SkillChecklist: React.FC<SkillChecklistProps> = ({
           <motion.div
             animate={{
               scale: skill.completed ? 1 : 1,
-              backgroundColor: skill.completed ? "#3b82f6" : "#e2e8f0",
-              borderColor: skill.completed ? "#3b82f6" : "#cbd5e1",
+              backgroundColor: skill.completed ? "#e2b54a" : "#0c1830",
+              borderColor: skill.completed ? "#e2b54a" : "#2b4572",
             }}
             className="shrink-0 w-5 h-5 rounded-full flex items-center justify-center border-2 dark:bg-slate-600 dark:border-slate-600"
           >
-            {skill.completed && <Check size={12} className="text-white" />}
+            {skill.completed && <Check size={12} className="text-[#1a1406]" />}
           </motion.div>
           <span
             className={`text-sm font-medium transition-all ${

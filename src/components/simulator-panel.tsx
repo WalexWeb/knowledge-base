@@ -105,12 +105,12 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
       <motion.div
         initial={{ opacity: 0, y: -20 }}
         animate={{ opacity: 1, y: 0 }}
-        className="bg-linear-to-br from-cyan-50 to-blue-50 dark:from-cyan-900/20 dark:to-blue-900/20 rounded-2xl p-8 border border-cyan-200 dark:border-cyan-700/50 shadow-sm"
+        className="rounded-3xl border border-[#1c2f50] bg-[linear-gradient(160deg,rgba(19,37,74,.75),rgba(12,24,48,.75))] p-8"
       >
-        <motion.h2 className="text-3xl font-bold bg-linear-to-r from-cyan-600 to-blue-600 bg-clip-text text-transparent mb-3">
-          <Zap size={20} className="text-cyan-500" /> Симулятор обучения
+        <motion.h2 className="mb-3 flex items-center gap-2 text-3xl font-bold text-[#eaf0fa]">
+          <Zap size={20} className="text-[#e2b54a]" /> Симулятор обучения
         </motion.h2>
-        <p className="text-slate-700 dark:text-slate-300 font-medium">
+        <p className="font-medium text-[#a9b8d0]">
           Посмотрите, какие навыки вы получите при выборе определённых дисциплин
         </p>
       </motion.div>
@@ -120,10 +120,10 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
         <motion.div
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
-          className="p-8 bg-linear-to-br from-slate-100 to-slate-50 dark:from-slate-800/50 dark:to-slate-900/50 border border-slate-300 dark:border-slate-700 rounded-2xl text-center shadow-sm"
+          className="rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-8 text-center"
         >
-          <AlertCircle className="mx-auto mb-4 text-slate-400" size={48} />
-          <p className="text-slate-600 dark:text-slate-400 font-medium">
+          <AlertCircle className="mx-auto mb-4 text-[#7f92b0]" size={48} />
+          <p className="font-medium text-[#a9b8d0]">
             Выберите дисциплины на главном экране, чтобы начать симуляцию
           </p>
         </motion.div>
@@ -148,7 +148,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                   <motion.div
                     key={d.id}
                     layout
-                    className="p-4 bg-linear-to-r from-blue-100 to-blue-50 dark:from-blue-900/30 dark:to-blue-800/30 border border-blue-200 dark:border-blue-700/50 rounded-xl hover:shadow-md transition-all"
+                    className="rounded-2xl border border-[#1c2f50] bg-[#13254a] p-4 transition-colors hover:border-[#2b4572]"
                   >
                     <div className="flex items-center justify-between">
                       <div>
@@ -183,7 +183,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               <motion.div
                 initial={{ opacity: 0, scale: 0.95 }}
                 animate={{ opacity: 1, scale: 1 }}
-                className="bg-linear-to-br from-emerald-50 to-green-50 dark:from-emerald-900/20 dark:to-green-900/20 border border-emerald-200 dark:border-emerald-700/50 rounded-xl p-5 shadow-sm"
+                className="rounded-2xl border border-[#1c2f50] bg-[#0f1d36] p-5"
               >
                 <div className="flex items-center justify-between mb-4">
                   <span className="font-medium text-slate-700 dark:text-slate-300">
@@ -193,7 +193,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                     key={simulatorData.totalSkills.length}
                     initial={{ scale: 0.5 }}
                     animate={{ scale: 1 }}
-                    className="text-4xl font-bold bg-linear-to-r from-emerald-600 to-green-600 bg-clip-text text-transparent"
+                    className="text-4xl font-bold text-[#e2b54a]"
                   >
                     {simulatorData.totalSkills.length}
                   </motion.span>
@@ -237,11 +237,11 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                               transition={{ duration: 0.8, ease: "easeOut" }}
                               className={`h-full ${
                                 type === "УК"
-                                  ? "bg-linear-to-r from-blue-500 to-blue-600"
+                                  ? "bg-[#6a9bff]"
                                   : type === "ПК"
-                                    ? "bg-linear-to-r from-emerald-500 to-emerald-600"
-                                    : "bg-linear-to-r from-purple-500 to-purple-600"
-                              } shadow-lg`}
+                                    ? "bg-[#a78bfa]"
+                                    : "bg-[#3cc4cf]"
+                              }`}
                             ></motion.div>
                           </div>
                         </div>
@@ -260,9 +260,9 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.2 }}
-          className="bg-linear-to-br from-slate-50 to-slate-100 dark:from-slate-800/50 dark:to-slate-900/50 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
+          className="rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-6"
         >
-          <h3 className="text-lg font-bold text-slate-800 dark:text-white mb-5">
+          <h3 className="mb-5 text-lg font-bold text-[#eaf0fa]">
             <div className="flex items-center gap-2"><TrendingUp size={20} />Сформируемые навыки</div>
           </h3>
           <SkillCloud
@@ -279,10 +279,10 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ delay: 0.3 }}
-          className="bg-linear-to-br from-slate-50 to-slate-100 dark:from-slate-800/50 dark:to-slate-900/50 rounded-2xl p-6 border border-slate-200 dark:border-slate-700 shadow-sm"
+          className="rounded-3xl border border-[#1c2f50] bg-[#0f1d36] p-6"
         >
-          <div className="flex items-center gap-2 mb-5">
-            <TrendingUp size={22} className="text-amber-500" />
+          <div className="mb-5 flex items-center gap-2">
+            <TrendingUp size={22} className="text-[#e2b54a]" />
             <h3 className="text-lg font-bold text-slate-800 dark:text-white">
               Рекомендации для роста
             </h3>
@@ -295,17 +295,15 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
               if (!discipline) return null;
 
               const priorityStyles = {
-                high: "from-red-100 to-red-50 dark:from-red-900/25 dark:to-red-800/20 border-red-200 dark:border-red-700/50 hover:from-red-150 hover:to-red-100 dark:hover:from-red-900/35",
-                medium:
-                  "from-amber-100 to-amber-50 dark:from-amber-900/25 dark:to-amber-800/20 border-amber-200 dark:border-amber-700/50 hover:from-amber-150 hover:to-amber-100 dark:hover:from-amber-900/35",
-                low: "from-slate-100 to-slate-50 dark:from-slate-800/50 dark:to-slate-900/40 border-slate-200 dark:border-slate-700 hover:from-slate-150 dark:hover:from-slate-700/60",
+                high: "border-[#f0716a]/50 bg-[#f0716a]/10",
+                medium: "border-[#e2b54a]/50 bg-[#e2b54a]/10",
+                low: "border-[#1c2f50] bg-[#0c1830]",
               };
 
               const badgeStyles = {
-                high: "bg-red-200 dark:bg-red-900/40 text-red-700 dark:text-red-300",
-                medium:
-                  "bg-amber-200 dark:bg-amber-900/40 text-amber-700 dark:text-amber-300",
-                low: "bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300",
+                high: "border border-[#f0716a]/40 bg-[#f0716a]/15 text-[#f0716a]",
+                medium: "border border-[#e2b54a]/40 bg-[#e2b54a]/15 text-[#e2b54a]",
+                low: "border border-[#2b4572] bg-[#13254a] text-[#a9b8d0]",
               };
 
               return (
@@ -315,7 +313,7 @@ export const SimulatorPanel: React.FC<SimulatorPanelProps> = ({
                   animate={{ opacity: 1, x: 0 }}
                   whileHover={{ x: 4 }}
                   onClick={() => onSelectDiscipline(rec.disciplineId)}
-                  className={`w-full text-left p-4 rounded-xl border transition-all bg-linear-to-r ${priorityStyles[rec.priority]} shadow-sm hover:shadow-md`}
+                  className={`w-full rounded-2xl border p-4 text-left transition-all ${priorityStyles[rec.priority]}`}
                 >
                   <div className="flex items-start justify-between mb-2">
                     <h4 className="font-semibold text-slate-900 dark:text-white">

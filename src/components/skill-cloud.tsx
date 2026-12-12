@@ -42,27 +42,25 @@ export const SkillCloud: React.FC<SkillCloudProps> = ({
       "px-4 py-2 rounded-lg text-xs font-semibold uppercase tracking-wide";
     switch (type) {
       case "УК":
-        return `${base} bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300`;
+        return `${base} border border-[#6a9bff]/40 bg-[#6a9bff]/15 text-[#6a9bff]`;
       case "ПК":
-        return `${base} bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300`;
+        return `${base} border border-[#a78bfa]/40 bg-[#a78bfa]/15 text-[#a78bfa]`;
       case "ОПК":
-        return `${base} bg-purple-100 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300`;
+        return `${base} border border-[#3cc4cf]/40 bg-[#3cc4cf]/15 text-[#3cc4cf]`;
     }
   };
 
   return (
     <div className={`relative ${className}`}>
       <div
-        className="rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden flex flex-col"
+        className="flex flex-col overflow-hidden rounded-3xl border border-[#1c2f50] bg-[#0f1d36]"
         style={{ maxHeight }}
       >
         {/* Шапка */}
-        <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-900/50 flex items-center justify-between shrink-0">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#1c2f50] bg-[#0c1830] px-5 py-4">
           <div>
-            <h3 className="font-bold text-slate-900 dark:text-white text-base">
-              Компетенции
-            </h3>
-            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+            <h3 className="text-base font-bold text-[#eaf0fa]">Компетенции</h3>
+            <p className="mt-0.5 text-xs text-[#7f92b0]">
               {skills.length} навыков в программе
             </p>
           </div>
@@ -74,7 +72,7 @@ export const SkillCloud: React.FC<SkillCloudProps> = ({
               onClick={() =>
                 selectedSkillIds.forEach((id) => onSkillClick?.(id))
               }
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-100 dark:bg-indigo-900/40 text-indigo-700 dark:text-indigo-300 text-xs font-medium hover:bg-indigo-200 dark:hover:bg-indigo-900/60 transition-colors"
+              className="flex items-center gap-1.5 rounded-lg border border-[#e2b54a]/40 bg-[#e2b54a]/10 px-3 py-1.5 text-xs font-medium text-[#f5dc9a] transition-colors hover:bg-[#e2b54a]/20"
             >
               <svg
                 className="w-3.5 h-3.5"
@@ -136,8 +134,8 @@ export const SkillCloud: React.FC<SkillCloudProps> = ({
                           focus:outline-none focus:ring-2 focus:ring-indigo-500/30
                           ${
                             isSelected
-                              ? "bg-indigo-600 border-indigo-600 text-white shadow-md shadow-indigo-500/20 pr-8"
-                              : "bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-indigo-300 dark:hover:border-indigo-600 hover:shadow-sm"
+                              ? "border-[#e2b54a] bg-[#13254a] pr-8 text-[#f5dc9a]"
+                              : "border-[#1c2f50] bg-[#0c1830] text-[#a9b8d0] hover:border-[#2b4572]"
                           }
                         `}
                       >

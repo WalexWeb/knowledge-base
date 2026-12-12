@@ -28,24 +28,44 @@ interface BadgeDisplayProps {
 
 const getIconForBadge = (icon: string) => {
   const iconMap: Record<string, React.ReactNode> = {
-    "shield-check": <ShieldCheck size={48} className="text-blue-500" strokeWidth={1.5} />,
-    router: <Router size={48} className="text-purple-500" strokeWidth={1.5} />,
-    "function-square": <FunctionSquare size={48} className="text-emerald-500" strokeWidth={1.5} />,
-    brackets: <Brackets size={48} className="text-orange-500" strokeWidth={1.5} />,
-    "lock-keyhole": <LockKeyhole size={48} className="text-red-500" strokeWidth={1.5} />,
-    "key-round": <KeyRound size={48} className="text-pink-500" strokeWidth={1.5} />,
-    "alert-triangle": <AlertTriangle size={48} className="text-yellow-500" strokeWidth={1.5} />,
-    microscope: <Microscope size={48} className="text-cyan-500" strokeWidth={1.5} />,
-    "line-chart": <LineChart size={48} className="text-green-500" strokeWidth={1.5} />,
-    crown: <Crown size={48} className="text-indigo-500" strokeWidth={1.5} />,
+    "shield-check": (
+      <ShieldCheck size={48} className="text-[#6a9bff]" strokeWidth={1.5} />
+    ),
+    router: <Router size={48} className="text-[#a78bfa]" strokeWidth={1.5} />,
+    "function-square": (
+      <FunctionSquare size={48} className="text-[#3cc4cf]" strokeWidth={1.5} />
+    ),
+    brackets: (
+      <Brackets size={48} className="text-[#e2b54a]" strokeWidth={1.5} />
+    ),
+    "lock-keyhole": (
+      <LockKeyhole size={48} className="text-[#f0716a]" strokeWidth={1.5} />
+    ),
+    "key-round": (
+      <KeyRound size={48} className="text-[#6a9bff]" strokeWidth={1.5} />
+    ),
+    "alert-triangle": (
+      <AlertTriangle size={48} className="text-[#e2b54a]" strokeWidth={1.5} />
+    ),
+    microscope: (
+      <Microscope size={48} className="text-[#3cc4cf]" strokeWidth={1.5} />
+    ),
+    "line-chart": (
+      <LineChart size={48} className="text-[#a78bfa]" strokeWidth={1.5} />
+    ),
+    crown: <Crown size={48} className="text-[#e2b54a]" strokeWidth={1.5} />,
   };
-  return iconMap[icon] || <ShieldCheck size={48} className="text-blue-500" strokeWidth={1.5} />;
+  return (
+    iconMap[icon] || (
+      <ShieldCheck size={48} className="text-[#e2b54a]" strokeWidth={1.5} />
+    )
+  );
 };
 
 // Простой эффект при разблокировке - только звёздочка
 const UnlockedIndicator = ({ isNew }: { isNew: boolean }) => {
   if (!isNew) return null;
-  
+
   return (
     <motion.div
       initial={{ scale: 0, rotate: -180, opacity: 0 }}
@@ -56,9 +76,9 @@ const UnlockedIndicator = ({ isNew }: { isNew: boolean }) => {
         stiffness: 200,
         damping: 12,
       }}
-      className="absolute -top-3 -right-3 w-10 h-10 bg-linear-to-br from-yellow-400 to-orange-400 rounded-full flex items-center justify-center shadow-lg border-3 border-white dark:border-slate-800 z-20"
+      className="absolute -top-3 -right-3 z-20 flex h-10 w-10 items-center justify-center rounded-full border border-[#1a1406] bg-[#e2b54a] shadow-lg"
     >
-      <Sparkles size={20} className="text-white" />
+      <Sparkles size={20} className="text-[#1a1406]" />
     </motion.div>
   );
 };
@@ -88,7 +108,7 @@ export const BadgeDisplay: React.FC<BadgeDisplayProps> = ({
         (b) =>
           b.unlocked &&
           b.unlockedAt &&
-          new Date().getTime() - new Date(b.unlockedAt).getTime() < 5000
+          new Date().getTime() - new Date(b.unlockedAt).getTime() < 5000,
       )
       .map((b) => b.id);
 
@@ -140,7 +160,9 @@ export const BadgeDisplay: React.FC<BadgeDisplayProps> = ({
     >
       {badges.map((badge) => {
         const isNew = newBadges.has(badge.id);
-        const isForSelectedDisciplines = isBadgeForSelectedDisciplines(badge.id);
+        const isForSelectedDisciplines = isBadgeForSelectedDisciplines(
+          badge.id,
+        );
 
         return (
           <motion.div key={badge.id} variants={itemVariants}>
@@ -155,13 +177,17 @@ export const BadgeDisplay: React.FC<BadgeDisplayProps> = ({
                 ${
                   badge.unlocked
                     ? isForSelectedDisciplines
-                      ? "bg-linear-to-br from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900 border-2 border-emerald-200 dark:border-emerald-700 hover:shadow-2xl shadow-lg cursor-pointer"
-                      : "bg-linear-to-br from-slate-50 to-slate-100 dark:from-slate-800 dark:to-slate-900 border-2 border-slate-300 dark:border-slate-600 hover:shadow-lg shadow cursor-pointer opacity-60"
-                    : "bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-600 opacity-50"
+                      ? "cursor-pointer border-[#e2b54a]/50 bg-[#13254a] shadow-lg hover:-translate-y-1"
+                      : "cursor-pointer border-[#1c2f50] bg-[#0f1d36] opacity-60"
+                    : "border-[#1c2f50] bg-[#0c1830] opacity-45"
                 }
               `}
               disabled={!badge.unlocked}
-              title={isForSelectedDisciplines ? "" : "Это достижение принадлежит другим дисциплинам"}
+              title={
+                isForSelectedDisciplines
+                  ? ""
+                  : "Это достижение принадлежит другим дисциплинам"
+              }
             >
               {/* Упрощенный индикатор при разблокировке */}
               {isNew && <UnlockedIndicator isNew={true} />}
@@ -173,7 +199,10 @@ export const BadgeDisplay: React.FC<BadgeDisplayProps> = ({
                   animate={{ opacity: 1, scale: 1 }}
                   className="absolute top-4 right-4 w-8 h-8 bg-slate-300 dark:bg-slate-600 rounded-full flex items-center justify-center"
                 >
-                  <Lock size={16} className="text-slate-600 dark:text-slate-300" />
+                  <Lock
+                    size={16}
+                    className="text-slate-600 dark:text-slate-300"
+                  />
                 </motion.div>
               )}
 
@@ -209,19 +238,22 @@ export const BadgeDisplay: React.FC<BadgeDisplayProps> = ({
                   whileHover={{ opacity: 1 }}
                   className="text-xs font-medium text-emerald-600 dark:text-emerald-400 opacity-0 group-hover:opacity-100 transition-opacity duration-200 flex items-center gap-1"
                 >
-                  <Star size={13} fill="currentColor" /> {new Date(badge.unlockedAt).toLocaleDateString("ru-RU")}
+                  <Star size={13} fill="currentColor" />{" "}
+                  {new Date(badge.unlockedAt).toLocaleDateString("ru-RU")}
                 </motion.div>
               )}
 
               {/* Индикатор соответствия дисциплинам */}
-              {badge.unlocked && isForSelectedDisciplines && selectedDisciplines.length > 0 && (
-                <motion.div
-                  initial={{ width: 0 }}
-                  animate={{ width: "100%" }}
-                  transition={{ delay: 0.2 }}
-                  className="absolute bottom-0 left-0 h-1 bg-emerald-500 dark:bg-emerald-400 rounded-b-2xl"
-                />
-              )}
+              {badge.unlocked &&
+                isForSelectedDisciplines &&
+                selectedDisciplines.length > 0 && (
+                  <motion.div
+                    initial={{ width: 0 }}
+                    animate={{ width: "100%" }}
+                    transition={{ delay: 0.2 }}
+                    className="absolute bottom-0 left-0 h-1 bg-emerald-500 dark:bg-emerald-400 rounded-b-2xl"
+                  />
+                )}
 
               {/* Глоу эффект для разблокированных */}
               {badge.unlocked && (
